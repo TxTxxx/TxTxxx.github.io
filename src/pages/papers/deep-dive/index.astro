@@ -14,8 +14,8 @@ const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft
   canonicalPath="/papers/deep-dive/"
 >
   <header class="archive-hero">
-    <a href="/papers/">← 查看最新一期 Paper Radar</a>
-    <div class="eyebrow">Paper Radar · Deep dives</div>
+    <div class="index-top"><a href="/papers/">← 查看最新一期 Paper Radar</a><span>{entries.length} 篇导读</span></div>
+    <div class="archive-tab" lang="en">Paper Radar / Deep dives</div>
     <h1>论文导读归档</h1>
     <p>每期只展开一篇：方法图、关键实验、可信边界和原文阅读路线。</p>
   </header>
@@ -23,94 +23,54 @@ const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft
   <section class="deep-archive">
     {entries.map((entry) => (
       <a class="deep-card" href={`/papers/deep-dive/${entry.id}/`}>
-        <img src={entry.data.hero_image} alt={entry.data.hero_alt} />
-        <div>
-          <span>{entry.data.date.toISOString().slice(0, 10)} · {entry.data.reading_time}</span>
+        <div class="entry-date">
+          <time datetime={entry.data.date.toISOString().slice(0, 10)}>{entry.data.date.toISOString().slice(0, 10)}</time>
+          <span>{entry.data.reading_time}</span>
+        </div>
+        <div class="entry-copy">
           <h2>{entry.data.title}</h2>
           <p>{entry.data.paper_title}</p>
         </div>
+        {entry.data.hero_image && <img src={entry.data.hero_image} alt={entry.data.hero_alt} loading="lazy" decoding="async" />}
       </a>
     ))}
   </section>
 </BaseLayout>
 
 <style>
-  .archive-hero {
-    max-width: 50rem;
-  }
-
-  .archive-hero > a {
-    display: inline-flex;
-    margin-bottom: 2rem;
-    color: var(--muted);
-  }
-
-  .archive-hero h1 {
-    margin: 0.5rem 0 0.8rem;
-    font-family: var(--serif);
-    font-size: clamp(3rem, 7vw, 5.6rem);
-    line-height: 0.95;
-  }
-
-  .archive-hero p {
-    color: var(--muted);
-    line-height: 1.7;
-  }
-
-  .deep-archive {
-    display: grid;
-    gap: 1rem;
-    margin-top: 2.5rem;
-  }
-
+  .archive-hero, .deep-archive { max-width: 64rem; margin-inline: auto; }
+  .index-top { display: flex; justify-content: space-between; gap: .6rem; align-items: center; flex-wrap: wrap; border-bottom: 2px solid var(--text); margin-bottom: 1.5rem; }
+  .index-top a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent); font-size: .88rem; }
+  .index-top a:hover { text-decoration: underline; text-underline-offset: .25em; }
+  .index-top span { color: var(--muted); font: .82rem var(--mono); }
+  .archive-tab { display: inline-flex; background: var(--accent); color: var(--on-emphasis); padding: .27rem .65rem; font: 550 .82rem/1.4 var(--mono); }
+  .archive-hero h1 { margin: .6rem 0 .75rem; font: 650 clamp(2.35rem, 5.3vw, 4.4rem)/1.16 var(--serif); letter-spacing: -.035em; }
+  .archive-hero p { margin: 0; color: var(--muted); line-height: 1.7; }
+  .deep-archive { margin-top: clamp(1.65rem, 3.4vw, 2.8rem); border-block: 1px solid var(--text); }
   .deep-card {
     display: grid;
-    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.2fr);
-    gap: 1.5rem;
-    align-items: center;
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: 1.6rem;
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow);
-    transition: transform 180ms ease, border-color 180ms ease;
+    grid-template-columns: 7.3rem minmax(0, 1fr) auto;
+    gap: .8rem clamp(1rem, 3vw, 2.65rem);
+    align-items: start;
+    border-top: 1px solid var(--line);
+    padding: clamp(1.25rem, 2.8vw, 2rem) 0;
   }
-
-  .deep-card:hover,
-  .deep-card:focus-visible {
-    transform: translateY(-3px);
-    border-color: var(--accent-line);
+  .entry-date { border-left: 2px solid var(--accent); padding-left: .65rem; display: grid; gap: .3rem; font: .75rem/1.6 var(--mono); color: var(--muted); }
+  .entry-date time { color: var(--accent); }
+  .entry-copy:last-child { grid-column-end: -1; }
+  .deep-card:first-child { border-top: 0; }
+  .deep-card h2 { margin: 0 0 .45rem; font: 500 clamp(1.4rem, 2.5vw, 2rem)/1.25 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .deep-card:is(:hover, :focus-visible) h2 { color: var(--accent); }
+  .deep-card p { margin: 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+  .deep-card img { width: clamp(7rem, 15vw, 10rem); aspect-ratio: 16 / 10; object-fit: contain; background: var(--bg-elevated); }
+  @media (max-width: 700px) {
+    .deep-card { grid-template-columns: minmax(0, 1fr) auto; }
+    .entry-date { grid-column: 1 / -1; display: flex; gap: .85rem; }
+    .deep-card img { width: clamp(5rem, 20vw, 7.5rem); }
   }
-
-  .deep-card img {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-radius: 1rem;
-    background: var(--bg-elevated);
-  }
-
-  .deep-card span {
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 0.76rem;
-  }
-
-  .deep-card h2 {
-    margin: 0.55rem 0;
-    font-family: var(--serif);
-    font-size: clamp(1.7rem, 4vw, 2.7rem);
-  }
-
-  .deep-card p {
-    margin: 0;
-    color: var(--muted);
-    line-height: 1.55;
-  }
-
-  @media (max-width: 720px) {
-    .deep-card {
-      grid-template-columns: 1fr;
-    }
+  @media (max-width: 440px) {
+    .entry-date { grid-area: 1 / 1; align-self: center; flex-wrap: wrap; gap: .25rem .7rem; }
+    .entry-copy { grid-column: 1 / -1; grid-row: 2; }
+    .deep-card img { grid-area: 1 / 2; width: 4.75rem; }
   }
 </style>

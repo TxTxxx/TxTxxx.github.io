@@ -66,15 +66,11 @@ for (const fileURL of files(new URL("src/content/blog/", root))) {
   unchanged++;
 }
 
-const now = parseFrontmatter(read("src/content/now.md"));
 const home = read("dist/index.html");
-const shouldShow = now.frontmatter.draft === false && Boolean(now.content.replace(/<!--[\s\S]*?-->/g, "").trim());
-assert.equal(home.includes("data-now-note"), shouldShow, "Only explicitly published, nonempty Now content is visible");
-if (shouldShow) {
-  assert.ok(home.includes('id="now-heading"'));
-  const body = await render(now.content, new URL("src/content/now.md", root));
-  const compact = value => value.replace(/>\s+</g, "><").trim();
-  assert.ok(compact(home).includes(compact(body)), "Now text must match the author's Markdown");
-}
-assert.ok(!existsSync(new URL("dist/now/index.html", root)), "Now is a homepage note, not an extra route");
-console.log(`Verified handwritten addenda, dates, rich Markdown, scope, ${unchanged} unchanged articles and the homepage Now note.`);
+const about = read("dist/about/index.html");
+assert.ok(home.includes('id="about-title"') && home.includes('id="about"'));
+assert.ok(about.includes('id="about-title"') && about.includes('id="about"'));
+assert.ok(home.indexOf('id="about-title"') > home.indexOf("data-shelf-directory"), "The author profile follows the book collection");
+assert.ok(!home.includes("data-now-note") && !home.includes("desk-entries"), "Home is the shelf and the author profile");
+assert.ok(!existsSync(new URL("dist/now/index.html", root)));
+console.log(`Verified handwritten addenda, dates, rich Markdown, scope, ${unchanged} unchanged articles and homepage author profile.`);

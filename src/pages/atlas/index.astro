@@ -1,16 +1,11 @@
 ---
 import researchGraph from "../../data/researchGraph.json";
+import { layoutGalaxies } from "../../lib/atlas-galaxies.js";
+import { demoClusters, clusters, clustersForTopics, topicLabelsFor } from "../../lib/atlas-topics.js";
+import { Box3, Vector3 } from "three";
+import ArchiveMotion from "../../components/ArchiveMotion.astro";
 import ThemeHead from "../../components/ThemeHead.astro";
 import ThemeToggle from "../../components/ThemeToggle.astro";
-
-const clusters = [
-  { id: "vla", label: "VLA", mapLabel: "VLA", color: "#426f80", center: [-10, 4, 0] },
-  { id: "world", label: "World models", mapLabel: "WORLD", color: "#796595", center: [-4, -7, -2] },
-  { id: "action", label: "Action", mapLabel: "ACTION", color: "#9a7344", center: [7, -6, 1] },
-  { id: "reasoning", label: "Reasoning", mapLabel: "REASONING", color: "#a06b7b", center: [11, 4, -2] },
-  { id: "data", label: "Data", mapLabel: "DATA", color: "#527e69", center: [1, 9, -1] },
-  { id: "evaluation", label: "Evaluation", mapLabel: "EVAL", color: "#af6a51", center: [-13, -5, -3] }
-];
 
 function mulberry32(seed: number) {
   return () => {
@@ -58,10 +53,10 @@ const clusterAtlasLabels: Record<string, string[]> = {
 const clusterCounts = [34, 32, 31, 31, 30, 38];
 const demoNodes: Array<Record<string, unknown>> = [];
 
-clusters.forEach((cluster, clusterIndex) => {
+demoClusters.forEach((cluster, clusterIndex) => {
   for (let index = 0; index < clusterCounts[clusterIndex]; index += 1) {
     const radialScale = index === 0 ? 0.2 : 1;
-    const secondaryCluster = index === 2 || index === 17 ? clusters[(clusterIndex + 1) % clusters.length] : null;
+    const secondaryCluster = index === 2 || index === 17 ? demoClusters[(clusterIndex + 1) % demoClusters.length] : null;
     const center = secondaryCluster
       ? cluster.center.map((value, axis) => value * 0.68 + secondaryCluster.center[axis] * 0.32)
       : cluster.center;
@@ -109,7 +104,7 @@ const previewReadTitles = [
 ];
 const previewClusterIds = ["vla", "reasoning", "vla", "data"];
 const previewReadSignals = previewReadTitles.map((title, index) => {
-  const cluster = clusters.find((item) => item.id === previewClusterIds[index]) ?? clusters[0];
+  const cluster = demoClusters.find((item) => item.id === previewClusterIds[index]) ?? demoClusters[0];
   const angle = (index / previewReadTitles.length) * Math.PI * 2;
   return {
     id: `preview-read-${index}`,
@@ -138,7 +133,7 @@ const demoFieldNodes = [...demoNodes, ...previewReadSignals];
 const demoNodeById = new Map(demoFieldNodes.map((node) => [String(node.id), node]));
 const demoEdges: Array<{ source: string; target: string; kind: string; fieldMode: string }> = [];
 
-clusters.forEach((cluster) => {
+demoClusters.forEach((cluster) => {
   const members = demoFieldNodes.filter((node) => Array.isArray(node.fields) ? node.fields.includes(cluster.id) : node.cluster === cluster.id);
   const anchor = members.find((node) => String(node.id).endsWith("-0")) ?? members[0];
   members.forEach((node, index) => {
@@ -152,9 +147,9 @@ clusters.forEach((cluster) => {
   });
 });
 
-for (let index = 0; index < clusters.length; index += 1) {
-  const current = `demo-${clusters[index].id}-0`;
-  const next = `demo-${clusters[(index + 1) % clusters.length].id}-0`;
+for (let index = 0; index < demoClusters.length; index += 1) {
+  const current = `demo-${demoClusters[index].id}-0`;
+  const next = `demo-${demoClusters[(index + 1) % demoClusters.length].id}-0`;
   demoEdges.push({ source: current, target: next, kind: "cross-field", fieldMode: "demo" });
 }
 
@@ -165,28 +160,12 @@ previewReadSignals.forEach((node, index) => {
 });
 
 const personalRandom = mulberry32(260826);
-const personalGaussian = () => {
-  const u = Math.max(personalRandom(), 0.0001);
-  const v = Math.max(personalRandom(), 0.0001);
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-};
-
-const clusterForTopic = (topic: string) => {
-  const value = topic.toLowerCase();
-  if (/(world|dynamics|predict)/.test(value)) return "world";
-  if (/(action|diffusion|chunk|policy|control|replan|trajectory)/.test(value)) return "action";
-  if (/(reason|plan|language|memory)/.test(value)) return "reasoning";
-  if (/(data|scale|dataset|demonstration)/.test(value)) return "data";
-  if (/(eval|sim|benchmark|libero|calvin)/.test(value)) return "evaluation";
-  return "vla";
-};
-
 const personalPapers = researchGraph.nodes.filter((node) => node.type === "paper");
 const personalNodes = personalPapers.map((node, index) => {
   const seed = [...node.id].reduce((value, char) => Math.imul(value, 31) + char.charCodeAt(0) | 0, 7);
   const stableRandom = mulberry32(seed);
-  const fieldIds = [...new Set((node.topics?.length ? node.topics : ["vla"]).map(clusterForTopic))];
-  const primaryCluster = clusters.find((cluster) => cluster.id === fieldIds[0]) ?? clusters[0];
+  const fieldIds = clustersForTopics(node.topics);
+  const primaryCluster = clusters.find((cluster) => cluster.id === fieldIds[0])!;
   const secondaryCluster = clusters.find((cluster) => cluster.id === fieldIds[1]);
   const center = secondaryCluster
     ? primaryCluster.center.map((value, axis) => value * 0.72 + secondaryCluster.center[axis] * 0.28)
@@ -214,6 +193,11 @@ const personalNodes = personalPapers.map((node, index) => {
     year: node.year,
     kind: "personal",
     noteType: node.type,
+    topics: node.topics ?? [],
+    topicLabels: topicLabelsFor(node.topics),
+    methods: node.methods ?? [],
+    tasks: node.tasks ?? [],
+    benchmarks: node.benchmarks ?? [],
     status: node.status,
     readingLevel: node.readingLevel,
     sourceUrl: node.sourceUrl,
@@ -226,6 +210,7 @@ const personalNodes = personalPapers.map((node, index) => {
 });
 
 const personalPaperIds = new Set(personalNodes.map((node) => String(node.id)));
+const personalFieldIds = new Set(personalNodes.flatMap(node => node.fields));
 const personalRelationKeys = new Set<string>();
 const personalEdges: Array<{ source: string; target: string; kind: string; fieldMode: string }> = [];
 
@@ -271,15 +256,19 @@ const atlasData = {
   }
 };
 const atlasJson = JSON.stringify(atlasData).replaceAll("<", "\\u003c");
-const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
-  id: node.id,
-  title: node.title,
-  label: node.atlasLabel,
-  left: Math.min(96, Math.max(4, 50 + Number(node.x) * 2.7)),
-  top: Math.min(94, Math.max(6, 50 - Number(node.y) * 3.4)),
-  size: Number(node.size) * 7,
-  color: `var(--atlas-${node.cluster})`
-}));
+const { positions: staticStars } = layoutGalaxies({ nodes: personalNodes, clusters });
+const skyBounds = new Box3().setFromPoints([...staticStars.values()]).expandByScalar(1.5);
+const skySize = skyBounds.getSize(new Vector3());
+const fallbackDots = personalNodes.map(node => {
+  const { x, y, z } = staticStars.get(node.id);
+  return {
+    id: node.id, title: node.title, label: node.atlasLabel,
+    left: 100 * (x - skyBounds.min.x) / skySize.x,
+    top: 100 * (skyBounds.max.y - y) / skySize.y,
+    size: 2.8 + 3 * (z - skyBounds.min.z) / skySize.z,
+    color: `var(--atlas-${node.cluster})`
+  };
+});
 ---
 
 <!doctype html>
@@ -288,6 +277,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <ThemeHead />
+    <ArchiveMotion />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="https://txtxx.me/atlas/" />
     <title>ATLAS / TxTxx</title>
@@ -295,17 +285,16 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
   </head>
   <body>
     <main class="atlas" data-atlas data-field-mode="personal">
-      <div class="fallback-field">
-        {fallbackDots.map((dot) => <button class="fallback-dot" type="button" data-fallback-node={dot.id} aria-label={dot.title} style={`--x:${dot.left}%;--y:${dot.top}%;--s:${dot.size}px;--c:${dot.color}`}><i></i>{dot.label && <span>{dot.label}</span>}</button>)}
+      <div class="fallback-field" style={`--disc-aspect:${skySize.x / skySize.y || 1}`}>
+        {fallbackDots.map((dot) => <button class="fallback-dot" type="button" data-fallback-node={dot.id} aria-label={dot.title} style={`--x:${dot.left}%;--y:${dot.top}%;--s:${dot.size}px;--c:${dot.color}`}><i></i>{dot.label && <span hidden>{dot.label}</span>}</button>)}
       </div>
       <div class="webgl-mount" data-webgl-mount aria-label="论文阅读图谱"></div>
-      <div class="grain" aria-hidden="true"></div>
-      <div class="vignette" aria-hidden="true"></div>
+      <div class="map-frame" aria-hidden="true"></div>
 
       <header class="atlas-mark">
-        <a href="/" aria-label="返回博客首页">TX</a>
-        <span></span>
-        <b>Atlas <small>阅读图谱</small></b>
+        <a href="/?tape=atlas" aria-label="回到书架上的 Atlas"><span aria-hidden="true">←</span> TxTxx</a>
+        <h1>Atlas<span aria-hidden="true">.</span></h1>
+        <div class="atlas-caption">阅读图谱 <span data-node-count>{personalNodes.length} 篇</span></div>
       </header>
 
       <div class="atlas-tools">
@@ -316,18 +305,22 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
         </button>
       </div>
 
-      <div class="cluster-legend" aria-label="研究领域">
-        {clusters.map((cluster) => <button type="button" data-cluster={cluster.id} aria-pressed="false"><i style={`--c:var(--atlas-${cluster.id})`}></i>{cluster.label}</button>)}
-      </div>
-
-      <div class="field-status">
+      <footer class="map-key">
+        <details class="cluster-picker" data-cluster-picker>
+          <summary>
+            <span data-picker-label>选择星系</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2 7.5 4-4 4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <div class="cluster-legend" role="group" aria-label="选择星系">
+            <button type="button" class="picker-overview" data-picker-overview hidden>返回总览</button>
+            {clusters.map((cluster) => <button type="button" data-cluster={cluster.id} hidden={!personalFieldIds.has(cluster.id)} aria-pressed="false"><i style={`--c:var(--atlas-${cluster.id})`}></i>{cluster.label}</button>)}
+          </div>
+        </details>
         <div class="field-switch" role="group" aria-label="选择图谱内容">
           <button type="button" data-field-mode="personal" aria-pressed="true">论文收藏</button>
-          <i aria-hidden="true"></i>
           <button type="button" data-field-mode="demo" aria-pressed="false">演示图谱</button>
         </div>
-        <b data-node-count>{personalNodes.length} 篇</b>
-      </div>
+      </footer>
 
       <div class="label-layer" data-label-layer></div>
 
@@ -336,16 +329,37 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
         <strong data-hover-title></strong>
       </div>
 
-      <aside class="focus-card" data-focus-card hidden>
-        <button type="button" class="focus-close" data-focus-close aria-label="关闭论文详情">×</button>
-        <span class="focus-kind" data-focus-kind></span>
-        <h1 data-focus-title></h1>
-        <div class="focus-meta">
-          <span data-focus-year></span>
-          <span data-focus-cluster></span>
+      <aside class="focus-card" data-focus-card data-expanded="false" aria-labelledby="focus-title" hidden>
+        <div class="focus-bar">
+          <span class="focus-kind" data-focus-kind></span>
+          <button type="button" class="focus-toggle" data-focus-toggle aria-controls="focus-content" aria-expanded="false">
+            <span data-focus-toggle-label>展开笔记</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 7.25 3.5-3.5 3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="focus-close" data-focus-close aria-label="关闭论文详情">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
-        <div class="focus-relations" data-focus-relations hidden></div>
-        <div class="focus-body" data-focus-body hidden></div>
+        <div class="focus-scroll" data-focus-scroll>
+          <header>
+            <h2 id="focus-title" data-focus-title></h2>
+            <div class="focus-meta">
+              <span data-focus-year></span>
+              <span data-focus-cluster></span>
+            </div>
+          </header>
+          <p class="focus-preview" data-focus-preview hidden></p>
+          <div id="focus-content" hidden>
+            <div class="focus-body" data-focus-body hidden></div>
+            <dl class="focus-properties" data-focus-properties hidden></dl>
+            <details class="focus-relations" data-focus-relations hidden>
+              <summary>关联论文</summary>
+              <div data-relation-links></div>
+            </details>
+          </div>
+        </div>
         <div class="focus-actions">
           <a data-focus-source target="_blank" rel="noreferrer" hidden>阅读原文 ↗</a>
           <a data-focus-zotero title="需在本机安装 Zotero 并有对应条目" hidden>在 Zotero 中打开 ↗</a>
@@ -364,6 +378,8 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
     <script>
       import * as THREE from "three";
       import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+      import { layoutGalaxies } from "../../lib/atlas-galaxies.js";
+      import { createStardust } from "../../lib/atlas-stardust.js";
 
       const atlas = document.querySelector("[data-atlas]");
       const mount = document.querySelector("[data-webgl-mount]");
@@ -372,13 +388,22 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
       const tooltip = document.querySelector("[data-hover-label]");
       const focusCard = document.querySelector("[data-focus-card]");
       const focusBody = document.querySelector("[data-focus-body]");
+      const focusScroll = focusCard.querySelector("[data-focus-scroll]");
+      const focusToggle = focusCard.querySelector("[data-focus-toggle]");
+      const focusPreview = focusCard.querySelector("[data-focus-preview]");
+      const focusContent = focusCard.querySelector("#focus-content");
       const mediaLightbox = document.querySelector("[data-media-lightbox]");
       const mediaImage = document.querySelector("[data-media-image]");
       const mediaClose = document.querySelector("[data-media-close]");
       const reset = document.querySelector("[data-reset]");
       const closeFocus = document.querySelector("[data-focus-close]");
       const clusterButtons = Array.from(document.querySelectorAll("[data-cluster]"));
-      const fieldModeButtons = Array.from(document.querySelectorAll("[data-field-mode]"));
+      const clusterPicker = document.querySelector("[data-cluster-picker]");
+      const pickerSummary = clusterPicker.querySelector("summary");
+      const pickerLabel = pickerSummary.querySelector("[data-picker-label]");
+      const pickerOverview = clusterPicker.querySelector("[data-picker-overview]");
+      const fieldSwitch = document.querySelector(".field-switch");
+      const fieldModeButtons = Array.from(document.querySelectorAll("button[data-field-mode]"));
       const nodeCount = document.querySelector("[data-node-count]");
       const labelLayer = document.querySelector("[data-label-layer]");
       const data = dataElement ? JSON.parse(dataElement.textContent || "{}") : { nodes: [], edges: [], clusters: [] };
@@ -387,12 +412,113 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
       let activeFieldMode = "personal";
       const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+      function closePicker(restoreFocus = false) {
+        if (!clusterPicker.open) return;
+        clusterPicker.open = false;
+        if (restoreFocus) pickerSummary.focus({ preventScroll: true });
+      }
+      function syncPicker(id) {
+        closePicker(clusterPicker.contains(document.activeElement));
+        const current = data.clusters.find(cluster => cluster.id === id);
+        pickerLabel.textContent = current?.label || "选择星系";
+        pickerSummary.setAttribute("aria-label", current ? `选择星系，当前为 ${current.label}` : "选择星系");
+        pickerOverview.hidden = !current;
+      }
+      pickerOverview.addEventListener("click", () => reset.click());
+      const dismissOutsidePicker = event => {
+        if (clusterPicker.open && !clusterPicker.contains(event.target)) closePicker();
+      };
+      document.addEventListener("pointerdown", dismissOutsidePicker);
+      document.addEventListener("focusin", dismissOutsidePicker);
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && clusterPicker.open) {
+          event.preventDefault();
+          closePicker(true);
+        }
+      });
+      const footerControlBounds = () => [pickerSummary.getBoundingClientRect(), fieldSwitch.getBoundingClientRect()];
+
+      const belongsToCluster = (node, id) => node.fields?.includes(id) ?? node.cluster === id;
+      function clusterCore(nodes, id) {
+        if (!id) return nodes;
+        const primary = nodes.filter(node => node.cluster === id);
+        return primary.length ? primary : nodes.filter(node => belongsToCluster(node, id));
+      }
+      function makeClusterLabel(cluster, activate) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cluster-label";
+        button.textContent = cluster.mapLabel || cluster.label;
+        button.setAttribute("aria-label", cluster.label);
+        button.setAttribute("aria-pressed", "false");
+        button.style.setProperty("--label-color", `var(--atlas-${cluster.id})`);
+        button.addEventListener("click", () => activate(cluster.id));
+        return button;
+      }
+
+      const setReaderExpanded = (expanded) => {
+        focusCard.dataset.expanded = String(expanded);
+        focusToggle.setAttribute("aria-expanded", String(expanded));
+        focusToggle.querySelector("[data-focus-toggle-label]").textContent =
+          (expanded ? "收起" : "展开") + (focusBody.hidden ? "详情" : "笔记");
+        focusPreview.hidden = expanded || !focusPreview.textContent;
+        focusContent.hidden = !expanded;
+        focusScroll.scrollTop = 0;
+      };
+      focusToggle.addEventListener("click", () => {
+        setReaderExpanded(focusCard.dataset.expanded !== "true");
+        focusCard.dispatchEvent(new Event("atlas:reader-resize"));
+      });
+
+      let mediaHideTimer;
+      const closeMedia = () => {
+        if (mediaLightbox.hidden) return;
+        clearTimeout(mediaHideTimer);
+        mediaLightbox.classList.remove("is-open");
+        mediaHideTimer = window.setTimeout(() => {
+          mediaLightbox.hidden = true;
+          mediaImage.removeAttribute("src");
+        }, 220);
+      };
+      const openMedia = (image) => {
+        clearTimeout(mediaHideTimer);
+        mediaImage.src = image.currentSrc || image.src;
+        mediaImage.alt = image.alt;
+        mediaLightbox.hidden = false;
+        requestAnimationFrame(() => mediaLightbox.classList.add("is-open"));
+      };
+      mediaClose.addEventListener("click", closeMedia);
+      mediaLightbox.addEventListener("click", (event) => {
+        if (event.target === mediaLightbox) closeMedia();
+      });
+      focusBody.addEventListener("click", (event) => {
+        if (event.target instanceof HTMLImageElement) openMedia(event.target);
+      });
+      focusBody.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLImageElement) {
+          event.preventDefault();
+          openMedia(event.target);
+        }
+      });
+
       // Both the interactive graph and static fallback read the same exported paper data.
       const populateCard = (node) => {
+        focusCard.style.setProperty("--paper-field", `var(--atlas-${node.cluster})`);
         setText("[data-focus-kind]", node.kind === "personal" ? "论文收藏" : "演示数据 · 非个人阅读记录");
         setText("[data-focus-title]", node.title);
         setText("[data-focus-year]", node.year ? String(node.year) : "年份未标注");
-        setText("[data-focus-cluster]", node.fieldLabels?.join(" · ") || node.clusterLabel);
+        setText("[data-focus-cluster]", (node.topicLabels ?? node.fieldLabels).join(" · "));
+        const properties = focusCard.querySelector("[data-focus-properties]");
+        properties.replaceChildren();
+        for (const [key, label] of [["methods", "方法"], ["tasks", "任务"], ["benchmarks", "数据集与评测"]]) {
+          if (!node[key]?.length) continue;
+          const term = document.createElement("dt");
+          term.textContent = label;
+          const value = document.createElement("dd");
+          value.textContent = node[key].join("、");
+          properties.append(term, value);
+        }
+        properties.hidden = !properties.childElementCount;
         for (const [selector, url] of [["[data-focus-source]", node.sourceUrl], ["[data-focus-zotero]", node.zoteroUri]]) {
           const link = document.querySelector(selector);
           link?.toggleAttribute("hidden", !url);
@@ -400,10 +526,22 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
         }
         focusBody.hidden = !node.cardHtml;
         focusBody.innerHTML = node.cardHtml || "";
-        const relationBox = document.querySelector("[data-focus-relations]");
-        relationBox.replaceChildren();
+        const firstText = Array.from(focusBody.querySelectorAll("p, li, figcaption, blockquote"))
+          .find(element => element.textContent.trim());
+        const images = focusBody.querySelectorAll("img");
+        images.forEach(image => {
+          image.tabIndex = 0;
+          image.setAttribute("role", "button");
+          image.setAttribute("aria-label", image.alt ? `查看大图：${image.alt}` : "查看大图");
+        });
+        focusPreview.textContent = firstText?.textContent.trim() || (images.length ? `笔记中有 ${images.length} 张图` : "");
+        const relationBox = focusCard.querySelector("[data-focus-relations]");
+        const relationLinks = relationBox.querySelector("[data-relation-links]");
+        relationLinks.replaceChildren();
         const relations = data.edges.filter(edge => edge.fieldMode === activeFieldMode && (edge.source === node.id || edge.target === node.id));
         relationBox.hidden = !relations.length;
+        relationBox.open = !node.cardHtml;
+        setReaderExpanded(false);
         const labels = { manual: "笔记关联", "shared-field": "共同领域", "shared-concept": "共同概念" };
         for (const edge of relations.slice(0, 8)) {
           const related = dataById.get(edge.source === node.id ? edge.target : edge.source);
@@ -412,7 +550,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
           button.type = "button";
           button.textContent = `${labels[edge.kind] || "演示关联"} · ${related.atlasLabel || related.title}`;
           button.addEventListener("click", () => focusNode(related.id));
-          relationBox.appendChild(button);
+          relationLinks.appendChild(button);
         }
       };
       let focusNode = (id) => {
@@ -430,26 +568,47 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
         button.addEventListener("click", () => focusNode(button.dataset.fallbackNode));
       });
 
-      const makeGlowTexture = () => {
+      const makePointTexture = (landmark = false) => {
         const canvas = document.createElement("canvas");
         canvas.width = 128;
         canvas.height = 128;
         const context = canvas.getContext("2d");
-        const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-        gradient.addColorStop(0, "rgba(255,255,255,0.12)");
-        gradient.addColorStop(0.45, "rgba(255,255,255,0.08)");
-        gradient.addColorStop(1, "rgba(255,255,255,0)");
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, 128, 128);
         context.beginPath();
-        context.arc(64, 64, 21, 0, Math.PI * 2);
+        context.arc(64, 64, landmark ? 23 : 18, 0, Math.PI * 2);
         context.fillStyle = "#ffffff";
         context.fill();
-        context.beginPath();
-        context.arc(64, 64, 39, 0, Math.PI * 2);
-        context.strokeStyle = "rgba(255,255,255,0.32)";
-        context.lineWidth = 1.8;
-        context.stroke();
+        if (landmark) {
+          context.beginPath();
+          context.arc(64, 64, 45, 0, Math.PI * 2);
+          context.strokeStyle = "#ffffff";
+          context.lineWidth = 5;
+          context.stroke();
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        return texture;
+      };
+
+      const makePaperStarTexture = (landmark = false) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        ctx.translate(64, 64);
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 64);
+        for (const [at, alpha] of [[0, 1], [0.16, 1], [0.20, 0.84], [0.28, 0.34], [0.50, 0.09], [1, 0]]) {
+          glow.addColorStop(at, `rgba(255,255,255,${alpha})`);
+        }
+        ctx.fillStyle = glow;
+        ctx.fillRect(-64, -64, 128, 128);
+        if (landmark) {
+          ctx.rotate(Math.PI / 12);
+          ctx.fillStyle = "rgba(255,255,255,0.82)";
+          ctx.beginPath();
+          ctx.moveTo(0, -50);
+          for (const [x, y] of [[4, -5], [37, 0], [4, 5], [0, 50], [-4, 5], [-37, 0], [-4, -5]]) ctx.lineTo(x, y);
+          ctx.closePath();
+          ctx.fill();
+        }
         const texture = new THREE.CanvasTexture(canvas);
         texture.colorSpace = THREE.SRGBColorSpace;
         return texture;
@@ -511,10 +670,15 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
           const universe = new THREE.Group();
           scene.add(universe);
-          const glowTexture = makeGlowTexture();
+          const pointTexture = makePointTexture();
+          const landmarkTexture = makePointTexture(true);
+          const paperStar = makePaperStarTexture();
+          const paperLandmark = makePaperStarTexture(true);
           const sprites = [];
           const spriteById = new Map();
           const spritesByField = new Map([["demo", []], ["personal", []]]);
+
+          const { paperFields, positions } = layoutGalaxies(data);
 
           const baseNodeOpacity = (node) => node.kind === "personal"
             ? 0.86 + Math.min(100, Math.max(0, Number(node.maturity) || 0)) * 0.0014
@@ -522,8 +686,9 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
           data.nodes.forEach((node) => {
             const initialOpacity = node.fieldMode === activeFieldMode ? baseNodeOpacity(node) : 0;
+            const personal = node.kind === "personal";
             const material = new THREE.SpriteMaterial({
-              map: glowTexture,
+              map: personal ? paperStar : (node.atlasLabel ? landmarkTexture : pointTexture),
               color: new THREE.Color(node.color),
               transparent: true,
               opacity: initialOpacity,
@@ -531,15 +696,16 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
               depthWrite: false
             });
             const sprite = new THREE.Sprite(material);
-            sprite.position.set(node.x, node.y, node.z);
-            sprite.scale.setScalar(node.size);
+            sprite.position.copy(positions.get(node.id));
+            const scale = personal ? node.size * (0.91 + 0.15 * Math.sin(node.x * 7 + node.z)) : node.size;
+            sprite.scale.setScalar(scale);
             sprite.userData = {
               ...node,
               basePosition: sprite.position.clone(),
-              baseScale: node.size,
+              baseScale: scale,
               baseOpacity: baseNodeOpacity(node),
               targetOpacity: initialOpacity,
-              targetScale: node.size
+              targetScale: scale
             };
             universe.add(sprite);
             sprites.push(sprite);
@@ -560,6 +726,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
                 toneMapped: false
               });
               const labelSprite = new THREE.Sprite(labelMaterial);
+              labelSprite.visible = false;
               const labelHeight = 0.26;
               const offsetY = node.size * 0.18 + 0.12;
               labelSprite.scale.set(labelHeight * labelTexture.aspect, labelHeight, 1);
@@ -571,7 +738,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
               sprite.userData.labelSprite = labelSprite;
             }
 
-            if (Array.isArray(node.fields) && node.fields.length > 1 && node.secondaryColor) {
+            if (!personal && Array.isArray(node.fields) && node.fields.length > 1 && node.secondaryColor) {
               const fieldRingMaterial = new THREE.MeshBasicMaterial({
                 color: new THREE.Color(node.secondaryColor),
                 transparent: true,
@@ -587,12 +754,11 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
               sprite.userData.fieldRing = fieldRing;
             }
 
-            if (node.kind === "preview" || node.kind === "personal") {
-              const interactionOnly = node.kind === "personal";
+            if (node.kind === "preview") {
               const ringMaterial = new THREE.MeshBasicMaterial({
                 color: new THREE.Color(node.accent || "#ffffff"),
                 transparent: true,
-                opacity: interactionOnly ? 0 : node.fieldMode === activeFieldMode ? 0.3 : 0,
+                opacity: node.fieldMode === activeFieldMode ? 0.3 : 0,
                 blending: THREE.NormalBlending,
                 depthWrite: false,
                 side: THREE.DoubleSide
@@ -601,8 +767,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
               ring.position.copy(sprite.position);
               ring.userData = {
                 parentNode: node.id,
-                interactionOnly,
-                targetOpacity: interactionOnly ? 0 : node.fieldMode === activeFieldMode ? 0.3 : 0
+                targetOpacity: ringMaterial.opacity
               };
               universe.add(ring);
               sprite.userData.ring = ring;
@@ -610,13 +775,18 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
           });
 
           const edgeFields = new Map();
+          const dustFields = new Map(paperFields.map(field => {
+            const dust = createStardust(field);
+            universe.add(dust);
+            return [field.cluster.id, dust];
+          }));
           ["demo", "personal"].forEach((fieldMode) => {
             const linePositions = [];
             data.edges.filter((edge) => edge.fieldMode === fieldMode).forEach((edge) => {
               const source = dataById.get(edge.source);
               const target = dataById.get(edge.target);
               if (!source || !target) return;
-              linePositions.push(source.x, source.y, source.z, target.x, target.y, target.z);
+              linePositions.push(...positions.get(source.id).toArray(), ...positions.get(target.id).toArray());
             });
             const lineGeometry = new THREE.BufferGeometry();
             lineGeometry.setAttribute("position", new THREE.Float32BufferAttribute(linePositions, 3));
@@ -669,6 +839,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             const button = document.createElement("button");
             button.type = "button";
             button.className = "paper-map-label";
+            button.hidden = true;
             button.style.setProperty("--node-color", `var(--atlas-${node.cluster})`);
             button.setAttribute("aria-label", node.title);
             const title = document.createElement("strong");
@@ -681,10 +852,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
           const clusterLabelElements = new Map();
           data.clusters.forEach((cluster) => {
-            const element = document.createElement("span");
-            element.className = "cluster-label";
-            element.textContent = cluster.mapLabel || cluster.label;
-            element.style.setProperty("--label-color", `var(--atlas-${cluster.id})`);
+            const element = makeClusterLabel(cluster, toggleCluster);
             labelLayer.appendChild(element);
             clusterLabelElements.set(cluster.id, element);
           });
@@ -699,21 +867,23 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             return ids;
           };
 
-          const belongsToCluster = (node, clusterId) => Array.isArray(node.fields)
-            ? node.fields.includes(clusterId)
-            : node.cluster === clusterId;
-
           const activeNodes = () => data.nodes.filter((node) => node.fieldMode === activeFieldMode);
 
           const fitField = (animated = true) => {
-            const members = activeNodes().filter(node => !activeCluster || belongsToCluster(node, activeCluster));
+            const members = clusterCore(activeNodes(), activeCluster);
             if (!members.length) return;
             const bounds = new THREE.Box3();
-            members.forEach(node => bounds.expandByPoint(new THREE.Vector3(node.x, node.y, node.z)));
+            members.forEach(node => bounds.expandByPoint(positions.get(node.id)));
             const center = bounds.getCenter(new THREE.Vector3());
             const size = bounds.getSize(new THREE.Vector3());
             const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-            const distance = Math.min(58, Math.max(12, (Math.max((size.y + 5) / tangent, (size.x + 10) / (tangent * camera.aspect)) / 2 + size.z) * 1.1));
+            const distance = Math.max(12, Math.max(
+              (size.y + 3) / (2 * tangent * 0.69),
+              (size.x + 3) / (2 * tangent * camera.aspect * 0.84)
+            ) + size.z * 0.6);
+            controls.maxDistance = Math.max(58, distance);
+            camera.far = Math.max(150, controls.maxDistance + size.length() + 10);
+            camera.updateProjectionMatrix();
             const position = center.clone().add(new THREE.Vector3(0, 0, distance));
             universe.rotation.set(0, 0, 0);
             if (animated && !reducedMotion) moveCameraTo(position, center, 500);
@@ -725,16 +895,26 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             : null;
 
           const updateNodeOpacity = (activeIds = null) => {
+            dustFields.forEach((dust, clusterId) => {
+              dust.visible = activeFieldMode === "personal" && (!activeCluster || activeCluster === clusterId);
+              dust.material.uniforms.intensity.value = selected ? 0.6 : 1;
+            });
             sprites.forEach((sprite) => {
               const isInField = sprite.userData.fieldMode === activeFieldMode;
               const isActive = isInField && (!activeIds || activeIds.has(sprite.userData.id));
-              sprite.userData.targetOpacity = !isInField ? 0 : isActive ? sprite.userData.baseOpacity : 0.045;
+              const inPaperContext = selected && sprite.userData.kind === "personal" && (!activeCluster || belongsToCluster(sprite.userData, activeCluster));
+              const backgroundOpacity = inPaperContext ? sprite.userData.baseOpacity * 0.5 : 0.045;
+              sprite.userData.targetOpacity = !isInField ? 0 : isActive ? sprite.userData.baseOpacity : backgroundOpacity;
               sprite.userData.targetScale = sprite.userData.baseScale * (sprite.userData.id === selected ? 1.24 : 1);
-              if (sprite.userData.ring && !sprite.userData.ring.userData.interactionOnly) {
+              if (sprite.userData.kind === "personal") {
+                sprite.material.map = sprite.userData.id === selected ? paperLandmark : paperStar;
+              }
+              if (sprite.userData.ring) {
                 sprite.userData.ring.userData.targetOpacity = !isInField ? 0 : isActive ? 0.3 : 0.025;
               }
               if (sprite.userData.fieldRing) sprite.userData.fieldRing.userData.targetOpacity = !isInField ? 0 : isActive ? 0.2 : 0.015;
               if (sprite.userData.labelSprite) {
+                sprite.userData.labelSprite.visible = isInField && sprite.userData.cluster === activeCluster;
                 sprite.userData.labelSprite.userData.baseOpacity = !isInField ? 0 : isActive ? (sprite.userData.id === selected ? 0.82 : 0.54) : 0.02;
               }
             });
@@ -743,13 +923,18 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             });
           };
 
+          let availableClusters;
           const refreshFieldInterface = () => {
+            syncPicker(activeCluster);
             const currentNodes = activeNodes();
-            const availableClusters = new Set(currentNodes.flatMap((node) => Array.isArray(node.fields) ? node.fields : [node.cluster]));
+            availableClusters = new Set(currentNodes.flatMap((node) => Array.isArray(node.fields) ? node.fields : [node.cluster]));
             fieldModeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.fieldMode === activeFieldMode)));
             clusterButtons.forEach((button) => {
-              button.hidden = !availableClusters.has(button.dataset.cluster);
-              button.setAttribute("aria-pressed", "false");
+              const id = button.dataset.cluster;
+              const pressed = String(id === activeCluster);
+              button.hidden = !availableClusters.has(id);
+              button.setAttribute("aria-pressed", pressed);
+              clusterLabelElements.get(id)?.setAttribute("aria-pressed", pressed);
             });
             if (nodeCount) nodeCount.textContent = `${currentNodes.length} ${activeFieldMode === "personal" ? "篇" : "个演示节点"}`;
             atlas.dataset.fieldMode = activeFieldMode;
@@ -765,36 +950,6 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             focusCard.classList.remove("is-open");
             if (cardHideTimer) window.clearTimeout(cardHideTimer);
             cardHideTimer = window.setTimeout(() => { focusCard.hidden = true; }, 340);
-          };
-
-          const closeMedia = () => {
-            if (!mediaLightbox || mediaLightbox.hidden) return;
-            mediaLightbox.classList.remove("is-open");
-            window.setTimeout(() => {
-              mediaLightbox.hidden = true;
-              if (mediaImage) mediaImage.removeAttribute("src");
-            }, 220);
-          };
-
-          const openMedia = (image) => {
-            if (!mediaLightbox || !mediaImage || !image?.src) return;
-            mediaImage.src = image.currentSrc || image.src;
-            mediaImage.alt = image.alt || "Atlas card image";
-            mediaLightbox.hidden = false;
-            requestAnimationFrame(() => mediaLightbox.classList.add("is-open"));
-          };
-
-          const updateFocusBody = (node) => {
-            if (!focusBody) return;
-            const hasCard = Boolean(node.cardHtml);
-            focusCard.classList.toggle("has-content", hasCard);
-            focusBody.hidden = !hasCard;
-            focusBody.innerHTML = hasCard ? node.cardHtml : "";
-            focusBody.querySelectorAll("img").forEach((image) => {
-              image.tabIndex = 0;
-              image.setAttribute("role", "button");
-              image.setAttribute("aria-label", image.alt ? `查看大图：${image.alt}` : "查看大图");
-            });
           };
 
           const easeInOutCubic = (value) => value < 0.5
@@ -848,39 +1003,66 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
           const drawSelectedConnections = (nodeId) => {
             clearHighlightedLines();
-            const positions = [];
+            const vertices = [];
             const node = dataById.get(nodeId);
             data.edges.forEach((edge) => {
               if (edge.fieldMode !== activeFieldMode) return;
               if (edge.source !== nodeId && edge.target !== nodeId) return;
               const target = dataById.get(edge.source === nodeId ? edge.target : edge.source);
-              if (node && target) positions.push(node.x, node.y, node.z, target.x, target.y, target.z);
+              if (node && target) vertices.push(...positions.get(node.id).toArray(), ...positions.get(target.id).toArray());
             });
-            if (!positions.length) return;
+            if (!vertices.length) return;
             const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
             const material = new THREE.LineBasicMaterial({ color: new THREE.Color(colorByCluster.get(node.cluster) || "#426f80"), transparent: true, opacity: 0.68, blending: THREE.NormalBlending, depthWrite: false });
             highlightedLines = new THREE.LineSegments(geometry, material);
             universe.add(highlightedLines);
           };
 
+          // Keep the current orbit and zoom while reading. Pan only when the
+          // open sheet or the edge of the viewport would hide the selected star.
+          const revealSelectedStar = (animated = true) => {
+            if (!selected || focusCard.hidden) return;
+            const width = window.innerWidth, height = window.innerHeight;
+            const sheet = window.matchMedia("(max-width: 720px)").matches;
+            const cardLeft = focusCard.offsetLeft, cardTop = focusCard.offsetTop;
+            const star = spriteById.get(selected).getWorldPosition(new THREE.Vector3());
+            camera.updateMatrixWorld();
+            const projected = star.clone().project(camera);
+            const x = (1 + projected.x) * width / 2, y = (1 - projected.y) * height / 2;
+            const onScreen = projected.z > -1 && projected.z < 1 && x > 24 && x < width - 24 && y > 24 && y < height - 24;
+            const behindCard = x >= cardLeft - 24 && x <= cardLeft + focusCard.offsetWidth + 24 &&
+              y >= cardTop - 24 && y <= cardTop + focusCard.offsetHeight + 24;
+            if (onScreen && !behindCard) return;
+
+            const orbit = camera.position.clone().sub(controls.target);
+            const unitsPerPixel = 2 * orbit.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / height;
+            const axis = new THREE.Vector3();
+            const target = star.clone()
+              .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 0), sheet ? 0 : (width - cardLeft) * unitsPerPixel / 2)
+              .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 1), sheet ? (cardTop - height) * unitsPerPixel / 2 : 0);
+            const position = target.clone().add(orbit);
+            if (animated && !reducedMotion) moveCameraTo(position, target, 360);
+            else { camera.position.copy(position); controls.target.copy(target); syncControls(); }
+          };
+          focusCard.addEventListener("atlas:reader-resize", () => {
+            cancelCameraTransition();
+            revealSelectedStar();
+          });
+
           const showFocus = (nodeId) => {
             const node = dataById.get(nodeId);
             const sprite = spriteById.get(nodeId);
             if (!node || !sprite || node.fieldMode !== activeFieldMode) return;
+            cancelCameraTransition();
             if (!selected) returnCamera = { position: camera.position.clone(), target: controls.target.clone() };
             selected = nodeId;
             controls.autoRotate = false;
             updateNodeOpacity(connectedIds(nodeId));
             drawSelectedConnections(nodeId);
-            const direction = camera.position.clone().sub(controls.target).normalize();
-            universe.updateMatrixWorld(true);
-            const nodeTarget = new THREE.Vector3();
-            sprite.getWorldPosition(nodeTarget);
-            if (!reducedMotion) moveCameraTo(nodeTarget.clone().add(direction.multiplyScalar(16)), nodeTarget, 500);
             populateCard(node);
-            updateFocusBody(node);
             openFocusCard();
+            revealSelectedStar();
           };
           focusNode = showFocus;
 
@@ -899,19 +1081,22 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             returnCamera = null;
           };
 
-          const resetField = () => {
+          const setCluster = (id) => {
             cancelCameraTransition();
+            hovered = null;
+            tooltip.hidden = true;
             selected = null;
-            activeCluster = null;
+            activeCluster = id;
             returnCamera = null;
             closeMedia();
             hideFocusCard();
             clearHighlightedLines();
-            updateNodeOpacity();
+            updateNodeOpacity(scopeIds());
             controls.autoRotate = false;
-            clusterButtons.forEach((button) => button.setAttribute("aria-pressed", "false"));
+            refreshFieldInterface();
             fitField();
           };
+          const resetField = () => setCluster(null);
 
           const switchField = (nextFieldMode) => {
             if (!(nextFieldMode in (data.counts || {})) || nextFieldMode === activeFieldMode) return;
@@ -927,6 +1112,7 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             clearHighlightedLines();
             updateNodeOpacity();
             refreshFieldInterface();
+            syncMapPalette();
             controls.autoRotate = false;
             fitField();
           };
@@ -938,12 +1124,17 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             pointerTarget.y = pointer.y;
           };
 
+          const paperUnderPointer = () => {
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(spritesByField.get(activeFieldMode) || [], false);
+            return hits.find(({ object }) => !activeCluster || belongsToCluster(object.userData, activeCluster))?.object ?? null;
+          };
+
           renderer.domElement.addEventListener("pointermove", (event) => {
+            if (event.pointerType === "touch") return;
             updatePointer(event);
-            if (!tooltip.hidden) {
-              tooltip.style.left = `${Math.min(window.innerWidth - 290, event.clientX + 18)}px`;
-              tooltip.style.top = `${Math.min(window.innerHeight - 90, event.clientY + 18)}px`;
-            }
+            tooltip.style.left = `clamp(.5rem, ${event.clientX + 18}px, calc(100vw - 19.5rem))`;
+            tooltip.style.top = `${Math.min(window.innerHeight - 90, event.clientY + 18)}px`;
           });
           renderer.domElement.addEventListener("pointerdown", (event) => {
             cancelCameraTransition();
@@ -952,9 +1143,9 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
           renderer.domElement.addEventListener("pointerup", (event) => {
             if (!pointerDown || Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6) return;
             updatePointer(event);
-            raycaster.setFromCamera(pointer, camera);
-            hovered = raycaster.intersectObjects(spritesByField.get(activeFieldMode) || [], false)[0]?.object || null;
-            if (hovered) showFocus(hovered.userData.id);
+            const hit = paperUnderPointer();
+            if (event.pointerType === "touch") pointer.set(4, 4);
+            if (hit) showFocus(hit.userData.id);
             else if (selected) closeSelection();
           });
           renderer.domElement.addEventListener("pointerleave", () => {
@@ -965,21 +1156,6 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
           reset?.addEventListener("click", resetField);
           closeFocus?.addEventListener("click", closeSelection);
-          mediaClose?.addEventListener("click", closeMedia);
-          mediaLightbox?.addEventListener("click", (event) => {
-            if (event.target === mediaLightbox) closeMedia();
-          });
-          focusBody?.addEventListener("click", (event) => {
-            const image = event.target.closest("img");
-            if (image) openMedia(image);
-          });
-          focusBody?.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            const image = event.target.closest("img");
-            if (!image) return;
-            event.preventDefault();
-            openMedia(image);
-          });
           fieldModeButtons.forEach((button) => {
             button.addEventListener("click", () => switchField(button.dataset.fieldMode));
           });
@@ -988,33 +1164,36 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             controls.autoRotate = false;
           });
           window.addEventListener("keydown", (event) => {
-            if (event.key !== "Escape") return;
+            if (event.defaultPrevented || event.key !== "Escape") return;
             if (mediaLightbox && !mediaLightbox.hidden) {
               closeMedia();
               return;
             }
-            if (selected || !focusCard.hidden) closeSelection();
+            if (selected) closeSelection();
             else if (activeCluster) resetField();
           });
 
-          clusterButtons.forEach((button) => {
-            button.addEventListener("click", () => {
-              const cluster = data.clusters.find((item) => item.id === button.dataset.cluster);
-              if (!cluster) return;
-              selected = null;
-              activeCluster = activeCluster === cluster.id ? null : cluster.id;
-              hideFocusCard();
-              clearHighlightedLines();
-              const clusterIds = scopeIds();
-              updateNodeOpacity(clusterIds);
-              controls.autoRotate = false;
-              clusterButtons.forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.cluster === activeCluster)));
-              fitField();
-            });
-          });
+          function toggleCluster(id) {
+            setCluster(activeCluster === id && !selected ? null : id);
+          }
+          clusterButtons.forEach(button => button.addEventListener("click", () => toggleCluster(button.dataset.cluster)));
 
-          applyAtlasTheme();
-          document.addEventListener("txtxx:themechange", applyAtlasTheme);
+          const syncMapPalette = () => {
+            applyAtlasTheme();
+            const dark = document.documentElement.dataset.theme === "dark";
+            dustFields.forEach((dust, id) => {
+              const uniforms = dust.material.uniforms;
+              uniforms.cool.value.set(colorByCluster.get(id));
+              uniforms.warm.value.set(dark ? "#ffce9c" : "#a76142");
+            });
+          };
+          const sizeStardust = () => {
+            const pixelHeight = renderer.domElement.height;
+            dustFields.forEach(dust => { dust.material.uniforms.pixelHeight.value = pixelHeight; });
+          };
+          sizeStardust();
+          syncMapPalette();
+          document.addEventListener("txtxx:themechange", syncMapPalette);
           refreshFieldInterface();
           fitField(false);
 
@@ -1022,50 +1201,113 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
           const clusterPosition = new THREE.Vector3();
           const transitionOffset = new THREE.Vector3();
           const transitionSpherical = new THREE.Spherical();
+          const paperFieldAnchors = new Map(paperFields.map(({ cluster, members }) => {
+            const points = members.map(node => positions.get(node.id));
+            const bounds = new THREE.Box3().setFromPoints(points);
+            const center = bounds.getCenter(new THREE.Vector3());
+            center.y = bounds.max.y + 1.8;
+            return [cluster.id, center];
+          }));
+          const lastLabelCamera = new THREE.Matrix4();
+          let lastLabelState = "";
+          new ResizeObserver(() => { lastLabelState = ""; }).observe(focusCard);
+          const labelSizes = new Map();
+          let measuredAtWidth = 0;
+          const overlaps = (a, b) => a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
 
           const updateLabels = () => {
             const width = window.innerWidth;
             const height = window.innerHeight;
+            camera.updateMatrixWorld();
+            const state = [width, height, selected, activeCluster, activeFieldMode, hovered?.userData.id].join("/");
+            if (lastLabelState === state && lastLabelCamera.equals(camera.matrixWorld)) return;
+            lastLabelState = state;
+            lastLabelCamera.copy(camera.matrixWorld);
+            const members = activeNodes();
+            if (width !== measuredAtWidth) {
+              measuredAtWidth = width;
+              paperLabelElements.forEach(element => { element.hidden = false; });
+              for (const element of [...paperLabelElements.values(), ...clusterLabelElements.values()]) {
+                const rect = element.getBoundingClientRect();
+                labelSizes.set(element, { width: Math.ceil(rect.width), height: Math.ceil(rect.height) });
+              }
+            }
+            const occupied = footerControlBounds();
+            if (selected) {
+              const x = focusCard.offsetLeft, y = focusCard.offsetTop;
+              occupied.push({ x, y, right: x + focusCard.offsetWidth, bottom: y + focusCard.offsetHeight });
+            }
             data.clusters.forEach((cluster) => {
               const element = clusterLabelElements.get(cluster.id);
               if (!element) return;
-              const hasActiveNodes = (activeFieldMode === "demo" || activeNodes().length > 8) && activeNodes().some((node) => belongsToCluster(node, cluster.id));
-              if (!hasActiveNodes) {
+              const personal = activeFieldMode === "personal";
+              const anchor = paperFieldAnchors.get(cluster.id);
+              if (!availableClusters.has(cluster.id) || (activeCluster && cluster.id !== activeCluster) || (personal && !anchor)) {
                 element.classList.remove("visible");
                 return;
               }
-              clusterPosition.set(...cluster.center).applyMatrix4(universe.matrixWorld).project(camera);
+              if (personal) clusterPosition.copy(anchor);
+              else clusterPosition.set(...cluster.center);
+              clusterPosition.applyMatrix4(universe.matrixWorld).project(camera);
               const x = (clusterPosition.x * 0.5 + 0.5) * width;
               const y = (-clusterPosition.y * 0.5 + 0.5) * height;
-              const visible = clusterPosition.z > -1 && clusterPosition.z < 1 && x > 70 && x < width - 70 && y > 85 && y < height - 70;
+              const top = personal ? y - 12 : y - 27;
+              const size = labelSizes.get(element);
+              const region = { x: x - size.width / 2, right: x + size.width / 2, y: top, bottom: top + size.height };
+              const visible = clusterPosition.z > -1 && clusterPosition.z < 1 && region.x > 16 && region.right < width - 16 && top > 100 && region.bottom < height - 16 && !occupied.some(box => overlaps(region, box));
               element.classList.toggle("visible", visible);
-              if (visible) element.style.transform = `translate3d(${x}px, ${y - 27}px, 0)`;
+              if (visible) {
+                occupied.push(region);
+                element.style.transform = `translate3d(${region.x}px, ${top}px, 0)`;
+              }
             });
-            const occupied = [];
-            const labelNodes = activeNodes().filter(node => node.kind === "personal" && node.atlasLabel)
-              .sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
-            paperLabelElements.forEach((element) => { element.hidden = true; });
+            const labelNodes = activeCluster && activeFieldMode === "personal"
+              ? clusterCore(members, activeCluster).filter(node => node.atlasLabel)
+              : [];
+            const priority = node => node.id === selected ? 2 : Number(node.id === hovered?.userData.id);
+            labelNodes.sort((a, b) => priority(b) - priority(a));
+            const pointBounds = [];
+            if (labelNodes.length) {
+              const projected = new THREE.Vector3();
+              for (const node of members) {
+                const sprite = spriteById.get(node.id);
+                if (sprite.userData.targetOpacity < 0.1) continue;
+                sprite.getWorldPosition(projected).project(camera);
+                if (projected.z < -1 || projected.z > 1) continue;
+                const x = (projected.x * 0.5 + 0.5) * width;
+                const y = (-projected.y * 0.5 + 0.5) * height;
+                const r = node.id === selected ? 8 : 5;
+                pointBounds.push({ x: x - r, right: x + r, y: y - r, bottom: y + r });
+              }
+            }
+            const shown = new Set();
             for (const node of labelNodes) {
-              if (activeCluster && !belongsToCluster(node, activeCluster)) continue;
               const sprite = spriteById.get(node.id);
+              if (sprite.userData.targetOpacity < 0.1) continue;
               const element = paperLabelElements.get(node.id);
-              const world = sprite.getWorldPosition(new THREE.Vector3());
-              const distance = camera.position.distanceTo(world);
-              if (labelNodes.length > 12 && distance > 28 && node.id !== selected && hovered !== sprite) continue;
-              const projected = world.project(camera);
+              const projected = sprite.getWorldPosition(new THREE.Vector3()).project(camera);
               const anchorX = (projected.x * 0.5 + 0.5) * width;
-              const y = (-projected.y * 0.5 + 0.5) * height + 22;
-              if (projected.z < -1 || projected.z > 1 || anchorX < 30 || anchorX > width - 30 || y < 110 || y > height - 130) continue;
-              const labelWidth = Math.min(190, Math.max(100, node.atlasLabel.length * 13 + 28));
-              const x = Math.max(16, Math.min(width - labelWidth - 16, anchorX - labelWidth / 2));
-              const rect = { x, y, right: x + labelWidth, bottom: y + 42 };
-              if (occupied.some(box => rect.x < box.right && rect.right > box.x && rect.y < box.bottom && rect.bottom > box.y)) continue;
-              occupied.push(rect);
+              const anchorY = (-projected.y * 0.5 + 0.5) * height;
+              if (projected.z < -1 || projected.z > 1 || anchorX < 16 || anchorX > width - 16) continue;
+              const { width: labelWidth, height: labelHeight } = labelSizes.get(element);
+              const right = anchorX + 10, left = anchorX - labelWidth - 10;
+              const above = anchorY - labelHeight + 4, below = anchorY - 2;
+              const candidates = [[right, above], [left, above], [right, below], [left, below],
+                [anchorX - labelWidth / 2, anchorY + 10], [anchorX - labelWidth / 2, anchorY - labelHeight - 10]];
+              const position = candidates.find(([x,y]) => {
+                if (x < 16 || x + labelWidth > width - 16 || y < 85 || y + labelHeight > height - 16) return false;
+                const box = { x, y, right: x + labelWidth, bottom: y + labelHeight };
+                return !occupied.some(other => overlaps(box, other)) && !pointBounds.some(point => overlaps(box, point));
+              });
+              if (!position) continue;
+              const [x, y] = position;
+              occupied.push({ x: x - 2, y: y - 1, right: x + labelWidth + 2, bottom: y + labelHeight + 1 });
+              shown.add(node.id);
               element.hidden = false;
-              element.style.width = `${labelWidth}px`;
               element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
               element.setAttribute("aria-pressed", String(node.id === selected));
             }
+            paperLabelElements.forEach((element, id) => { element.hidden = !shown.has(id); });
           };
 
           const animate = () => {
@@ -1073,12 +1315,11 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             if (document.hidden) return;
             timer.update();
             const elapsed = timer.getElapsed();
-            raycaster.setFromCamera(pointer, camera);
-            const intersections = raycaster.intersectObjects(spritesByField.get(activeFieldMode) || [], false);
-            const nextHovered = intersections[0]?.object ?? null;
+            const hit = paperUnderPointer();
+            const nextHovered = hit?.userData.id === selected ? null : hit;
             if (nextHovered !== hovered) {
               hovered = nextHovered;
-              tooltip.hidden = !hovered;
+              tooltip.hidden = !hovered || !activeCluster;
               renderer.domElement.style.cursor = hovered ? "pointer" : "grab";
               if (hovered) {
                 setText("[data-hover-index]", hovered.userData.kind === "personal" ? "论文收藏" : "演示数据 · 非个人阅读记录");
@@ -1095,14 +1336,6 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
                 sprite.position.y = base.y + Math.sin(elapsed * 0.27 + sprite.userData.phase) * 0.035;
               }
               if (sprite.userData.ring) {
-                if (sprite.userData.ring.userData.interactionOnly) {
-                  const isInField = sprite.userData.fieldMode === activeFieldMode;
-                  sprite.userData.ring.userData.targetOpacity = !isInField
-                    ? 0
-                    : sprite.userData.id === selected
-                      ? 0.3
-                      : hovered === sprite ? 0.18 : 0;
-                }
                 sprite.userData.ring.position.copy(sprite.position);
                 sprite.userData.ring.rotation.z = elapsed * 0.08 + sprite.userData.phase;
                 sprite.userData.ring.material.opacity += (sprite.userData.ring.userData.targetOpacity - sprite.userData.ring.material.opacity) * 0.12;
@@ -1163,7 +1396,13 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
-            if (!selected) fitField(false);
+            sizeStardust();
+            if (selected) {
+              cancelCameraTransition();
+              revealSelectedStar(false);
+            } else {
+              fitField(false);
+            }
           };
           window.addEventListener("resize", onResize);
           animate();
@@ -1177,12 +1416,101 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
           console.error("Atlas WebGL initialization failed", error);
           loading.hidden = true;
           atlas.classList.add("atlas-fallback");
-          document.querySelector(".field-switch").hidden = true;
-          clusterButtons.forEach(button => { button.hidden = true; });
-          reset.hidden = true;
-          closeFocus.addEventListener("click", () => { focusCard.hidden = true; focusCard.classList.remove("is-open"); });
+          const field = document.querySelector(".fallback-field");
+          const stars = Array.from(field.querySelectorAll(".fallback-dot"));
+          const labels = stars.map(star => star.querySelector("span")).filter(Boolean);
+          const papers = data.nodes.filter(node => node.kind === "personal");
+          const { positions, paperFields } = layoutGalaxies({ nodes: papers, clusters: data.clusters });
+          const boundsFor = members => new THREE.Box3().setFromPoints(members.map(node => positions.get(node.id)));
+          let activeCluster = null;
+          const clusterLabels = paperFields.map(({ cluster, members }) => {
+            const box = boundsFor(members);
+            const anchor = box.getCenter(new THREE.Vector3());
+            anchor.y = box.max.y;
+            const button = makeClusterLabel(cluster, toggleStaticCluster);
+            field.append(button);
+            return { id: cluster.id, anchor, button };
+          });
+          const layoutStaticLabels = () => {
+            const occupied = stars.filter(star => !star.hidden).map(star => star.querySelector("i").getBoundingClientRect());
+            occupied.push(...footerControlBounds());
+            if (!focusCard.hidden) {
+              const left = focusCard.offsetLeft, top = focusCard.offsetTop;
+              occupied.push({ left, top, right: left + focusCard.offsetWidth, bottom: top + focusCard.offsetHeight });
+            }
+            const fits = box => box.left >= 8 && box.right <= window.innerWidth - 8 &&
+              box.top >= 8 && box.bottom <= window.innerHeight - 8 &&
+              !occupied.some(other => box.left < other.right + 2 && box.right > other.left - 2 &&
+                box.top < other.bottom + 2 && box.bottom > other.top - 2);
+            for (const { button } of clusterLabels) {
+              if (button.hidden) continue;
+              const box = button.getBoundingClientRect();
+              const visible = fits(box);
+              button.classList.toggle("visible", visible);
+              if (visible) occupied.push(box);
+            }
+            for (const label of labels) {
+              label.hidden = true;
+              if (!activeCluster || label.parentElement.hidden) continue;
+              label.hidden = false;
+              const placed = ["right", "left", "below", "above"].some(side => {
+                label.dataset.side = side;
+                const box = label.getBoundingClientRect();
+                if (!fits(box)) return false;
+                occupied.push(box);
+                return true;
+              });
+              label.hidden = !placed;
+            }
+          };
+          const closeStaticNote = () => {
+            closeMedia();
+            focusCard.hidden = true;
+            focusCard.classList.remove("is-open");
+          };
+          function renderStaticField(id) {
+            activeCluster = id;
+            syncPicker(id);
+            closeStaticNote();
+            const members = clusterCore(papers, id);
+            if (!members.length) return;
+            const visibleIds = new Set(members.map(node => node.id));
+            const bounds = boundsFor(members).expandByScalar(1.5);
+            const size = bounds.getSize(new THREE.Vector3());
+            field.style.setProperty("--disc-aspect", String(size.x / size.y));
+            const place = (element, point) => {
+              element.style.setProperty("--x", `${100 * (point.x - bounds.min.x) / size.x}%`);
+              element.style.setProperty("--y", `${100 * (bounds.max.y - point.y) / size.y}%`);
+            };
+            for (const star of stars) {
+              const nodeId = star.dataset.fallbackNode;
+              star.hidden = !visibleIds.has(nodeId);
+              if (!star.hidden) place(star, positions.get(nodeId));
+            }
+            for (const label of clusterLabels) {
+              label.button.hidden = Boolean(id && label.id !== id);
+              label.button.setAttribute("aria-pressed", String(label.id === id));
+              if (!label.button.hidden) place(label.button, label.anchor);
+            }
+            for (const button of clusterButtons) button.setAttribute("aria-pressed", String(button.dataset.cluster === id));
+            layoutStaticLabels();
+          }
+          function toggleStaticCluster(id) {
+            renderStaticField(id === activeCluster && focusCard.hidden ? null : id);
+          }
+          clusterButtons.forEach(button => button.addEventListener("click", () => toggleStaticCluster(button.dataset.cluster)));
+          reset.addEventListener("click", () => renderStaticField(null));
+          const observer = new ResizeObserver(layoutStaticLabels);
+          observer.observe(field);
+          observer.observe(focusCard);
+          fieldSwitch.hidden = true;
+          renderStaticField(null);
+          closeFocus.addEventListener("click", closeStaticNote);
           window.addEventListener("keydown", event => {
-            if (event.key === "Escape") { focusCard.hidden = true; focusCard.classList.remove("is-open"); }
+            if (event.defaultPrevented || event.key !== "Escape") return;
+            if (!mediaLightbox.hidden) { closeMedia(); return; }
+            if (!focusCard.hidden) closeStaticNote();
+            else if (activeCluster) renderStaticField(null);
           });
         }
       }
@@ -1192,78 +1520,192 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
 
 <style>
   :global(*) { box-sizing: border-box; }
-  :global(html) { width: 100%; height: 100%; overflow: hidden; background: var(--atlas-bg); }
-  :global(body) { width: 100%; height: 100%; margin: 0; overflow: hidden; color: var(--atlas-ink); font-family: "Avenir Next", "Helvetica Neue", "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; }
+  :global(html) { --atlas-title-stop: var(--accent); width: 100%; height: 100%; overflow: hidden; background: var(--atlas-bg); }
+  :global(body) { width: 100%; height: 100%; margin: 0; overflow: hidden; color: var(--atlas-ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
   :global(button) { font: inherit; }
   :global(button), :global(a) { -webkit-tap-highlight-color: transparent; }
   :global(button:focus-visible), :global(a:focus-visible) { outline: 2px solid var(--atlas-vla); outline-offset: 4px; }
   :global([hidden]) { display: none !important; }
 
-  .atlas { --line: var(--atlas-line); --muted: var(--atlas-muted); --text: var(--atlas-ink); --bg-elevated: var(--atlas-surface); --accent: var(--atlas-vla); position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--atlas-bg); }
-  .atlas::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--atlas-dot) 0.65px, transparent 0.85px); background-size: 26px 26px; mask-image: radial-gradient(ellipse at 50% 52%, #000 8%, transparent 73%); opacity: 0.32; pointer-events: none; }
-  .atlas::after { content: ""; position: absolute; z-index: 4; inset: 1.25rem; border: 1px solid var(--atlas-line); border-radius: 1rem; pointer-events: none; }
+  :global(html:has(> body > .atlas[data-field-mode="personal"])) {
+    --atlas-bg: #eff3fa;
+    --atlas-ink: #20304a;
+    --atlas-muted: #51637c;
+    --atlas-line: #4362843b;
+    --atlas-surface: #f7faff;
+    --atlas-active: #f9fbff;
+    --atlas-soft: #dbe4f080;
+    --atlas-seal: #5369a2;
+    --atlas-dot: #849ab2;
+    --atlas-vla: #365b83;
+    --atlas-world: #72568b;
+  }
+  :global(html[data-theme="dark"]:has(> body > .atlas[data-field-mode="personal"])) {
+    --atlas-bg: #0c1427;
+    --atlas-ink: #e4edfa;
+    --atlas-muted: #a1b2cb;
+    --atlas-line: #879bb63b;
+    --atlas-surface: #162238;
+    --atlas-active: #19263d;
+    --atlas-soft: #243653a6;
+    --atlas-seal: #adbcf0;
+    --atlas-dot: #7085a4;
+    --atlas-vla: #9dc9f5;
+    --atlas-world: #c4ade8;
+  }
+
+  .atlas { --paper-label-size: .8125rem; --cluster-label-size: .9375rem; --line: var(--atlas-line); --muted: var(--atlas-muted); --text: var(--atlas-ink); --bg-elevated: var(--atlas-surface); --accent: var(--atlas-vla); --rim: clamp(12px, 1.75vw, 28px); --gutter: clamp(26px, 4vw, 74px); position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--atlas-bg); }
+  .atlas::before { content: ""; position: absolute; inset: var(--rim); background-image: radial-gradient(var(--atlas-dot) 0.65px, transparent 0.85px); background-size: 24px 24px; opacity: 0.25; pointer-events: none; }
+  .map-frame { position: absolute; z-index: 4; inset: var(--rim); border: 1px solid var(--atlas-line); pointer-events: none; }
+  .map-frame::before, .map-frame::after { content: ""; position: absolute; opacity: .55; }
+  .map-frame::before { inset: 0 9% auto; height: 4px; background: repeating-linear-gradient(90deg, var(--atlas-line) 0 1px, transparent 1px 40px); }
+  .map-frame::after { inset: 22% 0 22% auto; width: 4px; background: repeating-linear-gradient(0deg, var(--atlas-line) 0 1px, transparent 1px 40px); }
+  .atlas[data-field-mode="personal"]::before,
+  .atlas[data-field-mode="personal"] .map-frame { display: none; }
   .webgl-mount { position: absolute; inset: 0; z-index: 2; opacity: 0; transition: opacity 600ms ease; }
   .atlas-ready .webgl-mount { opacity: 1; }
+  .atlas-fallback .webgl-mount { display: none; }
   .webgl-mount :global(canvas) { display: block; width: 100%; height: 100%; outline: none; }
-  .grain { display: none; }
-  .vignette { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 38% 44%, var(--atlas-halo-one), transparent 37%), radial-gradient(ellipse at 64% 64%, var(--atlas-halo-two), transparent 33%); }
 
-  .fallback-field { position: absolute; z-index: 1; inset: 0; overflow: hidden; transition: opacity 500ms ease; }
+  .fallback-field { position: absolute; z-index: 1; left: 50%; top: 52%; width: min(86vw, calc(62dvh * var(--disc-aspect))); aspect-ratio: var(--disc-aspect); transform: translate(-50%, -50%); }
+  .fallback-field :global(.cluster-label) { left: var(--x); top: var(--y); transform: translate(-50%, calc(-100% - 8px)); }
   .atlas-ready .fallback-field { opacity: 0; pointer-events: none; visibility: hidden; }
-  .fallback-dot { position: absolute; left: var(--x); top: var(--y); width: 3rem; height: 3rem; transform: translate(-50%, -50%); background: none; border: 0; color: var(--atlas-ink); cursor: pointer; }
-  .fallback-dot i { position: absolute; left: 50%; top: 50%; width: max(12px, var(--s)); height: max(12px, var(--s)); border-radius: 50%; background: var(--c); transform: translate(-50%, -50%); outline: 1px solid color-mix(in srgb, var(--c) 28%, transparent); outline-offset: 8px; }
-  .fallback-dot span { position: absolute; left: 50%; top: calc(100% + 0.2rem); transform: translateX(-50%); font: 1.25rem/1.4 "Iowan Old Style", Georgia, serif; white-space: nowrap; }
+  .fallback-dot { position: absolute; left: var(--x); top: var(--y); width: 1.5rem; height: 1.5rem; transform: translate(-50%, -50%); background: none; border: 0; color: var(--atlas-ink); cursor: pointer; }
+  .fallback-dot i { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); border-radius: 50%; background: var(--c); transform: translate(-50%, -50%); box-shadow: 0 0 calc(var(--s) * 1.7) var(--c); }
+  .fallback-dot span { position: absolute; left: calc(50% + 9px); top: 50%; transform: translateY(-50%); color: var(--atlas-muted); font: 400 var(--paper-label-size)/1.3 "Iowan Old Style", Georgia, serif; white-space: nowrap; }
+  .fallback-dot span[data-side="left"] { left: auto; right: calc(50% + 9px); }
+  .fallback-dot span[data-side="below"], .fallback-dot span[data-side="above"] { left: 50%; transform: translateX(-50%); }
+  .fallback-dot span[data-side="below"] { top: calc(50% + 9px); }
+  .fallback-dot span[data-side="above"] { top: auto; bottom: calc(50% + 9px); }
 
-  .atlas-mark, .atlas-tools, .cluster-legend, .field-status, .hover-label, .focus-card, .loading-mark { position: absolute; z-index: 6; }
-  .atlas-mark { left: 3.2rem; top: 2.8rem; display: flex; align-items: center; gap: 1.3rem; }
-  .atlas-mark a { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; border: 1px solid var(--atlas-line); border-radius: 50%; color: var(--atlas-vla); font: 0.8rem/1 "Avenir Next", sans-serif; letter-spacing: 0.04em; text-decoration: none; transition: background 180ms ease; }
-  .atlas-mark a:hover { background: var(--atlas-soft); }
-  .atlas-mark > span { width: 1px; height: 2.1rem; background: var(--atlas-line); }
-  .atlas-mark b { color: var(--atlas-ink); font: 400 2.75rem/1 "Iowan Old Style", "Palatino Linotype", Georgia, serif; letter-spacing: -0.05em; }
-  .atlas-mark small { display: block; margin-top: 0.65rem; color: var(--atlas-muted); font: 0.875rem/1.4 "Avenir Next", "PingFang SC", sans-serif; letter-spacing: 0.08em; }
-  .atlas-tools { right: 3rem; top: 3.1rem; display: flex; align-items: center; gap: 0.6rem; }
-  .atlas-tools [data-reset] { display: inline-flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; padding: 0.5rem 0.9rem; border: 1px solid var(--atlas-line); border-radius: 2rem; background: var(--atlas-surface); color: var(--atlas-muted); cursor: pointer; transition: background 180ms, border-color 180ms; }
+  .atlas-mark, .atlas-tools, .map-key, .hover-label, .focus-card, .loading-mark { position: absolute; z-index: 6; }
+  .atlas-mark { left: var(--gutter); top: calc(var(--rim) + .7rem); pointer-events: none; }
+  .atlas-mark a { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.5rem; color: var(--atlas-muted); font: 550 1.1rem/1.25 var(--serif); text-decoration: none; pointer-events: auto; }
+  .atlas-mark a:hover { color: var(--atlas-ink); }
+  .atlas-mark h1 { margin: .18rem 0 .65rem; font: italic 400 clamp(3.2rem, 6vw, 5.8rem)/.96 var(--serif); letter-spacing: -.055em; }
+  .atlas-mark h1 span { color: var(--atlas-title-stop); }
+  .atlas-caption { display: flex; align-items: baseline; gap: .7rem; color: var(--atlas-muted); font-size: .8125rem; letter-spacing: .06em; }
+  .atlas-caption [data-node-count] { border-inline-start: 1px solid var(--atlas-line); padding-inline-start: .7rem; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  .atlas-tools { right: var(--gutter); top: calc(var(--rim) + 1rem); display: flex; align-items: center; border: 1px solid var(--atlas-line); border-radius: 5px; background: var(--atlas-surface); }
+  .atlas-tools :global(.theme-toggle) { border: 0; background: transparent; border-radius: 4px; }
+  .atlas-tools [data-reset] { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: .5rem .85rem; border: 0; border-inline-start: 1px solid var(--atlas-line); border-radius: 0 4px 4px 0; background: transparent; color: var(--atlas-muted); cursor: pointer; }
   .atlas-tools [data-reset] svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.25; }
   .atlas-tools [data-reset] span { font-size: 0.875rem; }
   .atlas-tools [data-reset]:hover { background: var(--atlas-active); border-color: var(--atlas-vla); }
 
   .label-layer { position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
-  :global(.paper-map-label) { position: absolute; top: 0; left: 0; padding: 0.35rem 0.55rem; color: var(--atlas-ink); border: 0; background: transparent; text-align: center; cursor: pointer; pointer-events: auto; transition: color 180ms; }
-  :global(.paper-map-label strong) { display: block; font: 400 1.25rem/1.35 "Iowan Old Style", "Palatino Linotype", Georgia, serif; letter-spacing: -0.015em; overflow-wrap: anywhere; }
-  :global(.paper-map-label::after) { content: ""; display: block; height: 1px; width: 1.5rem; margin: 0.45rem auto 0; background: var(--node-color); opacity: 0.3; transform: scaleX(0.55); transition: transform 180ms, opacity 180ms; }
+  :global(.paper-map-label) { position: absolute; top: 0; left: 0; width: max-content; min-height: 1.5rem; max-width: min(16rem, calc(100vw - 32px)); padding: 2px 3px; color: var(--atlas-muted); border: 0; background: transparent; cursor: pointer; pointer-events: auto; transition: color 180ms; }
+  :global(.paper-map-label strong) { display: block; font: 400 var(--paper-label-size)/1.3 "Iowan Old Style", "Palatino Linotype", Georgia, serif; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 1px var(--atlas-bg), -1px -1px 1px var(--atlas-bg), 0 0 4px var(--atlas-bg); }
   :global(.paper-map-label:hover), :global(.paper-map-label[aria-pressed="true"]) { color: var(--node-color); }
-  :global(.paper-map-label:hover::after), :global(.paper-map-label[aria-pressed="true"]::after) { transform: scaleX(1); opacity: 0.8; }
-  :global(.cluster-label) { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; color: var(--label-color); font-size: 0.8rem; font-weight: 500; letter-spacing: 0.16em; transition: opacity 180ms; transform-origin: center bottom; }
-  :global(.cluster-label.visible) { opacity: 0.75; }
+  :global(.paper-map-label:hover strong), :global(.paper-map-label[aria-pressed="true"] strong) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :global(.cluster-label) { position: absolute; left: 0; top: 0; width: max-content; min-height: 1.5rem; padding: 2px 4px; border: 0; background: transparent; visibility: hidden; opacity: 0; cursor: pointer; white-space: nowrap; text-align: center; color: var(--label-color); font: 600 var(--cluster-label-size)/1.4 "SFMono-Regular", Menlo, monospace; letter-spacing: 0.10em; transition: opacity 180ms; }
+  :global(.cluster-label.visible) { visibility: visible; pointer-events: auto; opacity: 0.92; }
+  :global(.cluster-label:hover), :global(.cluster-label[aria-pressed="true"]) { text-decoration: underline; text-underline-offset: 3px; }
 
-  .cluster-legend { left: 3.2rem; bottom: 3rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.15rem; max-width: calc(100% - 26rem); }
-  .cluster-legend button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.35rem 0; border: 0; background: none; color: var(--atlas-muted); font-size: 0.875rem; cursor: pointer; }
-  .cluster-legend button:hover, .cluster-legend button[aria-pressed="true"] { color: var(--atlas-ink); }
-  .cluster-legend i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 10%, transparent); }
+  .map-key { left: var(--gutter); right: var(--gutter); bottom: max(calc(var(--rim) + .45rem), env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: .75rem; pointer-events: none; }
+  .map-key:has(.cluster-picker[open]) { z-index: 10; }
+  .cluster-picker { position: relative; min-width: 0; pointer-events: auto; }
+  .cluster-picker summary {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-height: 2.75rem;
+    padding: .4rem .85rem;
+    border: 1px solid var(--atlas-line);
+    border-radius: 5px;
+    background: var(--atlas-surface);
+    color: var(--atlas-ink);
+    font-size: .875rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  .cluster-picker summary::-webkit-details-marker { display: none; }
+  .cluster-picker summary:hover, .cluster-picker[open] summary { background: var(--atlas-active); }
+  .cluster-picker summary:focus-visible { outline: 2px solid var(--atlas-vla); outline-offset: 3px; }
+  .cluster-picker summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cluster-picker summary svg { flex: none; color: var(--atlas-muted); }
+  .cluster-picker[open] summary svg { transform: rotate(180deg); }
+  .cluster-legend {
+    position: absolute;
+    inset: auto auto calc(100% + .4rem) 0;
+    width: min(15rem, calc(100vw - 2 * var(--gutter)));
+    max-height: min(28rem, 52dvh);
+    padding: .3rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border: 1px solid var(--atlas-line);
+    border-radius: 6px;
+    background: var(--atlas-surface);
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--atlas-ink) 9%, transparent);
+  }
+  .cluster-legend button { display: flex; align-items: center; width: 100%; gap: .65rem; min-height: 2.1rem; padding: .35rem .65rem; border: 0; border-radius: 3px; background: transparent; color: var(--atlas-ink); font-size: .875rem; text-align: start; cursor: pointer; }
+  .cluster-legend button:hover, .cluster-legend button[aria-pressed="true"] { background: var(--atlas-soft); }
+  .cluster-legend button:focus-visible { outline-offset: -2px; }
+  .cluster-legend i { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--c); }
+  .cluster-legend .picker-overview { margin-bottom: .2rem; border-bottom: 1px solid var(--atlas-line); border-radius: 0; color: var(--atlas-muted); }
 
-  .field-status { right: 3rem; bottom: 3rem; display: flex; align-items: center; gap: 1.1rem; color: var(--atlas-muted); font-size: 0.875rem; }
-  .field-switch { display: flex; align-items: center; padding: 0.25rem; border: 1px solid var(--atlas-line); border-radius: 2rem; background: var(--atlas-soft); }
-  .field-switch button { min-height: 2.25rem; padding: 0.45rem 1rem; border: 0; border-radius: 2rem; color: var(--atlas-muted); background: none; font-size: 0.875rem; cursor: pointer; transition: background 180ms, color 180ms, box-shadow 180ms; }
-  .field-switch button[aria-pressed="true"] { background: var(--atlas-active); color: var(--atlas-ink); box-shadow: var(--shadow); }
+  .field-switch { display: flex; flex: none; align-items: center; gap: .85rem; pointer-events: auto; }
+  .field-switch button { position: relative; min-height: 2.75rem; padding: .45rem .15rem; border: 0; color: var(--atlas-muted); background: transparent; font-size: 0.875rem; cursor: pointer; }
+  .field-switch button[aria-pressed="true"] { color: var(--atlas-ink); }
+  .field-switch button[aria-pressed="true"]::after { content: ""; position: absolute; left: .15rem; right: .15rem; bottom: .2rem; height: 2px; background: var(--atlas-seal); }
   .field-switch button:hover { color: var(--atlas-ink); }
-  .field-switch i { display: none; }
-  .field-status b { min-width: 2.5rem; font-size: 0.8125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 
   .hover-label { width: min(19rem, calc(100vw - 2rem)); padding: 0.9rem 1rem; border: 1px solid var(--atlas-line); border-radius: 0.75rem; background: var(--atlas-surface); box-shadow: var(--shadow); pointer-events: none; backdrop-filter: blur(12px); }
   .hover-label span { display: block; margin-bottom: 0.35rem; color: var(--atlas-muted); font-size: 0.75rem; }
   .hover-label strong { display: block; color: var(--atlas-ink); font-size: 0.9375rem; font-weight: 400; line-height: 1.6; }
 
-  .focus-card, .focus-card.has-content { right: 2rem; left: auto; top: 8rem; bottom: 7rem; display: flex; flex-direction: column; z-index: 9; width: min(29rem, calc(100vw - 4rem)); padding: 1.75rem; border: 1px solid var(--atlas-line); border-radius: 1.25rem; background: var(--atlas-surface); box-shadow: var(--shadow); opacity: 0; pointer-events: none; transform: translateX(0.8rem); transition: opacity 200ms ease, transform 300ms ease; backdrop-filter: blur(20px); }
+  .focus-card {
+    --folio-gutter: 1rem;
+    --paper-field: var(--atlas-vla);
+    top: clamp(4.5rem, 11dvh, 7rem);
+    right: clamp(1.5rem, 3.3vw, 3.5rem);
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    width: min(19.5rem, 34vw);
+    max-height: min(76dvh, calc(100dvh - 8.5rem));
+    overflow: hidden;
+    border: 1px solid var(--atlas-line);
+    border-radius: 0.4rem;
+    background: var(--atlas-active);
+    box-shadow: 0 12px 36px color-mix(in srgb, var(--atlas-ink) 8%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(0.65rem);
+    transition: opacity 180ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   .focus-card.is-open { opacity: 1; pointer-events: auto; transform: translateX(0); }
-  .focus-close { position: absolute; right: 0.65rem; top: 0.65rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; color: var(--atlas-muted); background: none; font-size: 1.4rem; cursor: pointer; }
+  .focus-card[data-expanded="true"] { --folio-gutter: 1.25rem; width: min(24rem, 40vw); }
+  .focus-bar { display: flex; flex: none; align-items: center; gap: .35rem; margin-inline: var(--folio-gutter); border-bottom: 1px solid var(--atlas-line); }
+  .focus-toggle { display: inline-flex; align-items: center; gap: .3rem; flex: none; margin-left: auto; min-height: 2.75rem; padding: 0 .25rem; border: 0; color: var(--atlas-ink); background: none; cursor: pointer; font-size: .79rem; }
+  .focus-toggle:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .focus-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .focus-close { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -0.7rem; border: 0; border-radius: 50%; color: var(--atlas-muted); background: none; cursor: pointer; }
   .focus-close:hover { background: var(--atlas-soft); }
-  .focus-kind { color: var(--atlas-muted); font-size: 0.8125rem; letter-spacing: 0.05em; }
-  .focus-card h1 { margin: 1.1rem 0 0.75rem; padding-right: 0.5rem; color: var(--atlas-ink); font: 400 1.6rem/1.4 "Iowan Old Style", Georgia, "PingFang SC", serif; overflow-wrap: anywhere; }
-  .focus-meta { display: flex; flex-wrap: wrap; gap: 0.45rem 0.85rem; color: var(--atlas-muted); font-size: 0.8125rem; line-height: 1.6; }
-  .focus-meta span { border: 0; padding: 0; }
-  .focus-relations { margin: 1rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--atlas-line); }
-  .focus-relations :global(button) { display: block; padding: 0.35rem 0; border: 0; background: none; color: var(--atlas-vla); font-size: 0.875rem; text-align: left; line-height: 1.6; cursor: pointer; }
-  .focus-body { min-height: 0; margin-top: 1rem; overflow-y: auto; padding-right: 0.4rem; color: var(--atlas-ink); font-size: 1rem; line-height: 1.8; scrollbar-width: thin; scrollbar-color: var(--atlas-dot) transparent; }
+  .focus-kind { display: inline-flex; align-items: center; gap: .45rem; color: var(--atlas-muted); font-size: .75rem; }
+  .focus-kind::before { content: ""; width: 0.55rem; height: 0.55rem; border: 1.5px solid var(--paper-field); border-radius: 50%; }
+  .focus-scroll { flex: 1 1 auto; min-height: 0; padding: .75rem var(--folio-gutter) .95rem; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--atlas-dot) transparent; }
+  .focus-card #focus-title { margin: 0; color: var(--atlas-ink); font: 500 1.3rem/1.22 "Iowan Old Style", Georgia, "Songti SC", serif; letter-spacing: -0.018em; overflow-wrap: anywhere; }
+  .focus-card[data-expanded="false"] #focus-title, .focus-preview { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .focus-card[data-expanded="true"] #focus-title { font-size: 1.55rem; }
+  .focus-preview { margin: .55rem 0 0; color: var(--atlas-ink); font-size: .875rem; line-height: 1.55; }
+  .focus-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; margin-top: .4rem; color: var(--atlas-muted); font-size: .775rem; line-height: 1.45; }
+  .focus-card[data-expanded="false"] .focus-meta { flex-wrap: nowrap; }
+  .focus-card[data-expanded="false"] [data-focus-cluster] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .focus-meta [data-focus-year] { font-variant-numeric: tabular-nums; }
+  .focus-meta [data-focus-cluster] { color: var(--paper-field); }
+  .focus-properties { display: grid; grid-template-columns: max-content 1fr; gap: .4rem .8rem; margin: 1.1rem 0 0; padding-top: .85rem; border-top: 1px solid var(--atlas-line); font-size: .83rem; line-height: 1.6; }
+  .focus-properties :global(dt) { color: var(--atlas-muted); }
+  .focus-properties :global(dd) { margin: 0; overflow-wrap: anywhere; }
+  .focus-relations { margin-top: 1.25rem; border-top: 1px solid var(--atlas-line); }
+  .focus-relations summary { padding-block: 0.7rem; color: var(--atlas-muted); font-size: 0.8125rem; cursor: pointer; }
+  .focus-relations summary:hover { color: var(--atlas-ink); }
+  .focus-relations :global(button) { display: block; width: 100%; padding: 0.45rem 0; border: 0; background: none; color: var(--paper-field); font-size: 0.875rem; text-align: left; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
+  .focus-relations :global(button:hover) { text-decoration: underline; text-underline-offset: 0.2em; }
+  .focus-body { margin-top: 1.25rem; color: var(--atlas-ink); font-size: 0.97rem; line-height: 1.85; overflow-wrap: anywhere; }
+  .focus-body :global(> :first-child) { margin-top: 0; }
+  .focus-body :global(> :last-child) { margin-bottom: 0; }
   .focus-body :global(h2), .focus-body :global(h3), .focus-body :global(h4) { margin: 1.15rem 0 0.5rem; color: var(--atlas-ink); font-size: 1rem; font-weight: 600; }
   .focus-body :global(p) { margin: 0.65rem 0; }
   .focus-body :global(ul), .focus-body :global(ol) { margin: 0.65rem 0; padding-left: 1.25rem; }
@@ -1274,8 +1716,10 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
   .focus-body :global(figure) { margin: 1rem 0; }
   .focus-body :global(img) { display: block; width: 100%; max-height: 44vh; border: 1px solid var(--atlas-line); border-radius: 0.5rem; object-fit: contain; cursor: zoom-in; background: #fff; }
   .focus-body :global(figcaption) { margin-top: 0.5rem; color: var(--atlas-muted); font-size: 0.8125rem; line-height: 1.65; }
-  .focus-actions { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: auto; padding-top: 1.25rem; }
-  .focus-actions a { color: var(--atlas-vla); font-size: 0.875rem; text-decoration: none; }
+  .focus-actions { display: flex; flex: none; flex-wrap: wrap; gap: 0 1.4rem; margin-inline: var(--folio-gutter); padding-block: 0.4rem; border-top: 1px solid var(--atlas-line); }
+  .focus-actions:not(:has(a:not([hidden]))) { display: none; }
+  .focus-card[data-expanded="false"] .focus-actions { display: none; }
+  .focus-actions a { display: inline-flex; align-items: center; min-height: 2.25rem; color: var(--atlas-ink); font-size: 0.8125rem; text-decoration: none; }
   .focus-actions a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
   .media-lightbox { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; padding: 4vw; opacity: 0; background: #152724db; pointer-events: none; transition: opacity 200ms; backdrop-filter: blur(14px); }
@@ -1288,23 +1732,17 @@ const fallbackDots = personalNodes.slice(0, 150).map((node) => ({
   @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 
   @media (max-width: 720px) {
-    .atlas::after { inset: 0.65rem; border-radius: 0.85rem; }
-    .atlas-mark { left: 1.65rem; top: 1.8rem; gap: 0.85rem; }
-    .atlas-mark a { width: 2.35rem; height: 2.35rem; }
-    .atlas-mark > span { display: none; }
-    .atlas-mark b { font-size: 2.15rem; }
-    .atlas-mark small { margin-top: 0.4rem; font-size: 0.75rem; }
-    .atlas-tools { right: 1.55rem; top: 1.9rem; }
+    .atlas-mark { top: calc(var(--rim) + .35rem); }
+    .atlas-mark h1 { font-size: 3.2rem; margin-top: 0; }
+    .atlas-tools { top: calc(var(--rim) + .8rem); }
     .atlas-tools [data-reset] { width: 2.75rem; padding: 0; justify-content: center; }
     .atlas-tools [data-reset] span { display: none; }
-    .cluster-legend { left: 1.8rem; right: 1.8rem; bottom: 5.6rem; max-width: none; gap: 0.2rem 1rem; }
-    .cluster-legend button { min-height: 2rem; font-size: 0.8125rem; }
-    .field-status { left: 1.8rem; right: 1.8rem; bottom: 1.65rem; justify-content: space-between; }
-    .field-switch button { padding: 0.45rem 0.8rem; }
-    :global(.paper-map-label strong) { font-size: 1.125rem; }
-    .focus-card, .focus-card.has-content { top: auto; left: 0.65rem; right: 0.65rem; bottom: 0.65rem; width: auto; max-height: 78dvh; min-height: 16rem; padding: 1.5rem; transform: translateY(1rem); }
+    .cluster-picker summary, .field-switch button { font-size: .8125rem; }
+    .cluster-legend button { min-height: 2.75rem; }
+    .atlas { --paper-label-size: .75rem; --cluster-label-size: .875rem; }
+    .focus-card { top: auto; left: 0.65rem; right: 0.65rem; bottom: max(0.65rem, env(safe-area-inset-bottom)); width: auto; max-height: 29dvh; transform: translateY(0.65rem); }
+    .focus-card[data-expanded="true"] { width: auto; max-height: 70dvh; }
     .focus-card.is-open { transform: translateY(0); }
-    .focus-card h1 { font-size: 1.4rem; }
     .focus-body :global(img) { max-height: 32vh; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,10 @@
 ---
+import "katex/dist/katex.min.css";
 import { render, type CollectionEntry } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PaperArchive from "./PaperArchive.astro";
+import BookJacket from "./BookJacket.astro";
+import { getSpecialVolume } from "../data/tapes";
 
 interface Props {
   edition: CollectionEntry<"paperRadar">;
@@ -11,40 +14,53 @@ interface Props {
 
 const { edition, allEditions, isLatest = false } = Astro.props;
 const { Content } = await render(edition);
+const volume = getSpecialVolume("radar");
 const editionDate = edition.data.date.toISOString().slice(0, 10);
-const formatDate = (date: Date) =>
-  new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "Asia/Shanghai"
-  }).format(date);
+const [year, month, day] = editionDate.split("-");
+const issueTitle = edition.data.title === `论文收录 · ${editionDate}` ? edition.data.focus : edition.data.title;
+const usesStructuredPapers = !/<section\s+class="paper-brief/.test(edition.body || "");
 ---
 
 <BaseLayout
   title={`${edition.data.title} | Paper Radar`}
   description={edition.data.summary}
   pathname="/papers"
+  hasBookCover
   canonicalPath={isLatest ? "/papers/" : `/papers/${edition.id}/`}
 >
   <section class="edition-hero">
-    <div class="edition-identity">
-      <h1>{edition.data.title}</h1>
-      <p>{edition.data.summary}</p>
-      <div class="edition-meta">
-        <time datetime={editionDate}>{formatDate(edition.data.date)}</time>
-        <span>本期收录 {edition.data.paper_count} 篇</span>
-        {isLatest && <span class="latest-mark">最新一期</span>}
+    <a class="tape-return" href="/?tape=radar">← 返回书架</a>
+    <div class="edition-masthead">
+      <div class="issue-jacket" id="edition-cover" data-motion-book={volume.slug} aria-hidden="true"><BookJacket volume={volume} /></div>
+      <div class="masthead-title">
+        <span class="masthead-label">{isLatest ? "最新一期" : "历史收录"}</span>
+        <h1 lang="en">Paper <em>Radar</em></h1>
       </div>
+      <time datetime={editionDate} class="date-stamp">
+        <span>{year} / {month}</span><b>{day}</b>
+      </time>
+    </div>
+    <div class="edition-identity">
+      <h2>{issueTitle}</h2>
+      <p>{edition.data.summary}</p>
     </div>
   </section>
 
   <PaperArchive editions={allEditions} currentId={edition.id} />
 
+  {usesStructuredPapers && Boolean(edition.data.papers?.length) && (
+    <nav class="issue-index" aria-label="本期论文目录">
+      <h2>本期目录 <span>{edition.data.paper_count} 篇</span></h2>
+      <ol>
+        {edition.data.papers?.map((paper, index) => <li><a href={`#paper-${index + 1}`}>{paper.short_title || paper.title}</a></li>)}
+      </ol>
+    </nav>
+  )}
+
   <article class="edition-copy">
     <Content />
-    {!/<section\s+class="paper-brief/.test(edition.body || "") && edition.data.papers?.map(paper => (
-      <section class="paper-brief">
+    {usesStructuredPapers && edition.data.papers?.map((paper, index) => (
+      <section class="paper-brief" id={`paper-${index + 1}`}>
         <div class="paper-kicker">{paper.tags.join(" · ")}</div>
         <h3><a href={paper.url} target="_blank" rel="noreferrer">{paper.title} ↗</a></h3>
         {paper.publication && <p class="paper-byline">{paper.publication}</p>}
@@ -66,72 +82,37 @@ const formatDate = (date: Date) =>
 </BaseLayout>
 
 <style>
-  .edition-hero {
-    max-width: 58rem;
-    margin: 0 auto;
-  }
-
-  .edition-identity {
-    padding: 0 0 1.5rem;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .edition-identity h1 {
-    max-width: 100%;
-    margin: 0.55rem 0 1rem;
-    font-family: var(--serif);
-    font-size: clamp(2rem, 4.5vw, 3.4rem);
-    font-weight: 600;
-    line-height: 1.18;
-  }
-
-  .edition-identity > p {
-    max-width: 46rem;
-    margin: 0;
-    color: var(--muted);
-    font-size: 1.05rem;
-    line-height: 1.8;
-  }
-
-  .edition-meta {
-    display: flex;
-    gap: 0.65rem;
-    align-items: center;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.8rem;
-  }
-
-  .edition-meta span:not(:last-child)::after,
-  .edition-meta time::after {
-    content: "·";
-    margin-left: 0.65rem;
-    color: var(--muted);
-  }
-
-  .edition-meta .latest-mark {
-    padding: 0.3rem 0.55rem;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-
-  .edition-copy {
-    max-width: 58rem;
-    margin: 0 auto;
-  }
-
+  .issue-jacket { flex:none; width:clamp(4.3rem,9.5vw,8rem); aspect-ratio:.68; transform:rotate(-3.5deg); box-shadow:2px 4px 0 #45352525; }
+  .masthead-title { flex:1; min-width:0; }
+  .edition-hero { --accent:var(--seal); }
+  @media (max-width:560px){ .issue-jacket {width:3.3rem;} .edition-masthead {column-gap:.8rem;} }
+  .edition-hero, .edition-copy, .issue-index { max-width: 66rem; margin-inline: auto; }
+  .tape-return { display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: .6rem; color: var(--accent); font-size: .88rem; }
+  .tape-return:hover { text-decoration: underline; text-underline-offset: .25em; }
+  .edition-masthead { display: flex; justify-content: space-between; align-items: center; gap: 1.2rem; padding: 0 0 clamp(1.15rem, 3vw, 2rem); border-bottom: 3px double var(--text); }
+  .masthead-label { display: inline-flex; color: var(--seal); font: 650 .82rem/1.45 var(--sans); }
+  .edition-masthead h1 { margin: .4rem 0 0; color: var(--text); font: 700 clamp(2.6rem, 8.5vw, 7.3rem)/.98 var(--sans); letter-spacing: -.08em; }
+  .edition-masthead h1 em { color: var(--accent); font: italic 500 1.08em/1 Georgia, var(--serif); letter-spacing: -.065em; }
+  .date-stamp { flex-shrink: 0; display: grid; text-align: center; width: clamp(5.25rem, 12vw, 8.75rem); border: 1px solid var(--text); box-shadow: 3px 3px 0 var(--surface-subtle); background: var(--bg-elevated); font-variant-numeric: tabular-nums; }
+  .date-stamp span { border-bottom: 1px solid var(--text); padding: .3rem .15rem; color: var(--muted); font: 600 clamp(.72rem, 1.2vw, .9rem)/1.25 var(--mono); }
+  .date-stamp b { padding: .2rem .2rem .45rem; color: var(--accent); font: 500 clamp(2.45rem, 6vw, 4.7rem)/.98 var(--serif); letter-spacing: -.06em; }
+  .edition-identity { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: baseline; gap: .75rem clamp(2rem, 6vw, 5rem); padding-top: clamp(1.2rem, 2.6vw, 2.15rem); }
+  .edition-identity h2 { margin: 0; font: 650 clamp(1.55rem, 3.3vw, 2.75rem)/1.3 var(--serif); letter-spacing: -.04em; text-wrap: pretty; overflow-wrap: anywhere; }
+  .edition-identity p { margin: 0; color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.1rem); line-height: 1.75; }
+  .issue-index { display: grid; grid-template-columns: minmax(8rem, .32fr) minmax(0, 1fr); gap: .4rem clamp(2rem, 6vw, 5rem); border-block: 1px solid var(--line); background: var(--bg-elevated); padding: 1rem clamp(1rem, 2.4vw, 1.7rem); }
+  .issue-index h2 { margin: .3rem 0; color: var(--text); font: 650 1rem/1.55 var(--sans); }
+  .issue-index h2 span { display: block; color: var(--muted); font: .8rem/1.8 var(--mono); }
+  .issue-index ol { margin: 0; padding-left: 1.55rem; list-style: decimal-leading-zero; }
+  .issue-index li { padding-left: .3rem; }
+  .issue-index li::marker { font: .78rem var(--mono); color: var(--accent); }
+  .issue-index a { display: inline-block; padding: .45rem 0; line-height: 1.5; color: var(--accent); }
+  .issue-index a:hover { text-decoration: underline; text-underline-offset: .22em; }
+  .edition-copy { padding-top: .5rem; }
   .edition-copy :global(.opening-note) {
-    margin: 0 0 3rem;
-    padding: 1.25rem 1.4rem;
-    border-left: 0.28rem solid var(--accent);
-    border-radius: 0 1.2rem 1.2rem 0;
-    background: var(--bg-elevated);
+    max-width: 46rem;
+    margin: 0 0 2.25rem;
+    padding: .15rem 0 .15rem 1.1rem;
+    border-left: 2px solid var(--accent);
     color: var(--muted);
     font-size: 1.05rem;
     line-height: 1.75;
@@ -154,9 +135,8 @@ const formatDate = (date: Date) =>
 
   .edition-copy :global(.slot-intro h2) {
     margin: 0;
-    font-family: var(--serif);
-    font-size: clamp(2rem, 5vw, 3.2rem);
-    font-weight: 600;
+    font: 500 clamp(1.8rem, 3.4vw, 2.75rem)/1.23 var(--serif);
+    letter-spacing: -.025em;
   }
 
   .edition-copy :global(.slot-intro p) {
@@ -166,20 +146,12 @@ const formatDate = (date: Date) =>
   }
 
   .edition-copy :global(.paper-brief) {
-    margin-top: 1rem;
-    padding: clamp(1.35rem, 4vw, 2.25rem);
-    border: 1px solid var(--line);
-    border-radius: 1.7rem;
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow);
+    padding: clamp(1.35rem, 2.8vw, 2.2rem) 0;
+    overflow-wrap: anywhere;
   }
-
-  .edition-copy :global(.paper-brief.primary) {
-    border-color: var(--accent-line);
-    background:
-      linear-gradient(150deg, var(--accent-soft), transparent 44%),
-      var(--bg-elevated);
-  }
+  .edition-copy :global(.paper-brief + .paper-brief),
+  .edition-copy :global(.slot-intro + .paper-brief) { border-top: 1px solid var(--line); }
+  .edition-copy :global(.paper-brief > :last-child) { margin-bottom: 0; }
 
   .edition-copy :global(.paper-kicker) {
     color: var(--accent);
@@ -192,8 +164,11 @@ const formatDate = (date: Date) =>
   .edition-copy :global(.paper-brief h3) {
     margin: 0.5rem 0 0.65rem;
     font-family: var(--serif);
-    font-size: clamp(1.65rem, 4vw, 2.5rem);
-    line-height: 1.16;
+    font-size: clamp(1.55rem, 3.3vw, 2.45rem);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    line-height: 1.24;
+    letter-spacing: -.025em;
   }
 
   .edition-copy :global(.paper-brief h3 a:hover) {
@@ -208,12 +183,15 @@ const formatDate = (date: Date) =>
 
   .edition-copy :global(.editorial-take) {
     margin: 0 0 1.5rem;
-    padding: 1rem 1.15rem;
-    border-radius: 1rem;
-    background: var(--surface-subtle);
-    font-family: var(--serif);
-    font-size: 1.18rem;
-    line-height: 1.65;
+    max-width: 49rem;
+    font-size: 1.04rem;
+    line-height: 1.85;
+  }
+
+  .edition-copy :global(p a) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: .22em;
   }
 
   .edition-copy :global(.deep-dive-link) {
@@ -221,20 +199,14 @@ const formatDate = (date: Date) =>
   }
 
   .edition-copy :global(.deep-dive-link a) {
-    display: inline-flex;
-    padding: 0.75rem 1rem;
-    border-radius: 999px;
-    background: var(--text);
-    color: var(--on-emphasis);
-    font-weight: 700;
-    transition: transform 180ms ease, opacity 180ms ease;
+    display: inline-block;
+    padding: .4rem 0;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: .28em;
+    font-weight: 600;
   }
-
-  .edition-copy :global(.deep-dive-link a:hover),
-  .edition-copy :global(.deep-dive-link a:focus-visible) {
-    transform: translateY(-2px);
-    opacity: 0.9;
-  }
+  .edition-copy :global(.deep-dive-link a:hover) { color: var(--text); }
 
   .edition-copy :global(.brief-grid) {
     display: grid;
@@ -269,18 +241,15 @@ const formatDate = (date: Date) =>
   }
 
   .edition-copy :global(.reading-decision strong) {
-    padding: 0.35rem 0.6rem;
-    border-radius: 999px;
-    background: var(--accent-soft);
+    font-weight: 600;
     color: var(--accent);
   }
 
   .edition-copy :global(.empty-note) {
-    margin: 1rem 0 0;
-    padding: 1rem 1.2rem;
-    border: 1px dashed var(--line);
-    border-radius: 1.1rem;
+    margin: .75rem 0 0;
+    padding: .45rem 0;
     color: var(--muted);
+    line-height: 1.7;
   }
 
   .best-first {
@@ -288,26 +257,33 @@ const formatDate = (date: Date) =>
     grid-template-columns: auto minmax(0, 1fr);
     gap: 1rem;
     align-items: baseline;
-    max-width: 58rem;
+    max-width: 66rem;
     margin: 2.5rem auto 0;
-    padding: 1.3rem 1.5rem;
-    border-radius: 1.3rem;
-    background: var(--text);
-    color: var(--on-emphasis);
+    padding: 1.35rem 0;
+    border-block: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .best-first strong {
+    font: 500 clamp(1.2rem, 2.4vw, 1.65rem)/1.45 var(--serif);
   }
 
   .best-first span {
-    color: var(--on-emphasis-muted);
+    color: var(--accent);
+    font-family: var(--mono);
     font-size: 0.78rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
   @media (max-width: 760px) {
-    .edition-hero,
+    .edition-identity,
     .edition-copy :global(.brief-grid) {
       grid-template-columns: 1fr;
     }
+
+    .issue-index { grid-template-columns: 1fr; }
+    .issue-index h2 span { display: inline; margin-inline-start: .4rem; }
 
     .edition-copy :global(.slot-intro) {
       grid-template-columns: 1fr;
@@ -322,5 +298,10 @@ const formatDate = (date: Date) =>
     .best-first {
       grid-template-columns: 1fr;
     }
+  }
+  @media (max-width: 460px) {
+    .edition-masthead { gap: .6rem; }
+    .edition-masthead h1 { font-size: clamp(2rem, 9vw, 2.5rem); }
+    .date-stamp { width: 4.75rem; }
   }
 </style>

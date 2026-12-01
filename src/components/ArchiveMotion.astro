@@ -1,0 +1,75 @@
+---
+import "../styles/navigation-motion.css";
+---
+<!-- The browser checks the destination's opt-in on its first rendering opportunity. -->
+<style is:inline media="(prefers-reduced-motion: no-preference)">
+  @view-transition { navigation: auto; }
+</style>
+<script is:inline>
+  (() => {
+    const key = "txtxx-sleeve-origin";
+    const root = document.documentElement;
+    if (!("onpagereveal" in window)) root.classList.add("archive-entry-fallback");
+    const path = url => new URL(url, location.href).pathname.replace(/\/+$/, "") || "/";
+    const read = () => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } };
+    const save = (slug, page) => {
+      try { sessionStorage.setItem(key, JSON.stringify({slug, page, time: Date.now()})); } catch {}
+    };
+
+    window.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element && event.target.closest("a[href]");
+      if (!link || link.origin !== location.origin) return;
+      const destination = new URL(link.href);
+      if (location.pathname === "/" && path(destination) !== "/") {
+        if (link.dataset.tapeLink) save(link.dataset.tapeLink, path(destination));
+        else { try { sessionStorage.removeItem(key); } catch {} }
+      } else if (path(destination) === "/" && destination.searchParams.has("tape")) {
+        save(destination.searchParams.get("tape"), path(location.href));
+      }
+    });
+
+    function route(from, to) {
+      if (!from || !to) return;
+      const a = new URL(from, location.href), b = new URL(to, location.href), state = read();
+      if (a.origin !== location.origin || b.origin !== location.origin || !state?.slug || Date.now() - state.time > 86400000) return;
+      if (path(a) === "/" && path(b) === state.page) return { slug:state.slug, direction:"open" };
+      if (path(a) === state.page && path(b) === "/" && (!b.searchParams.has("tape") || b.searchParams.get("tape") === state.slug)) {
+        return { slug:state.slug, direction:"close" };
+      }
+    }
+    let releaseBook;
+    function bridge(from, to, transition, entering) {
+      // A cached document can return while its previous transition is still settling.
+      releaseBook?.();
+      if (!transition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const trip = route(from, to);
+      if (!trip) return;
+      const slug = CSS.escape(trip.slug);
+      // Capture the binding, page edges and shadow along with the printed face.
+      // The captured subtree then leaves an empty space in the page snapshot.
+      const book = document.querySelector(location.pathname === "/"
+        ? `.tape[data-active][data-tape-link="${slug}"]`
+        : `[data-motion-book="${slug}"]`);
+      const rect = book?.getBoundingClientRect();
+      if (!rect || rect.width <= 20 || rect.height <= 35 || rect.right <= 0 || rect.left >= innerWidth || rect.bottom <= 0 || rect.top >= innerHeight) return;
+      book.style.viewTransitionName = "edition-jacket";
+      if (entering) root.dataset.sleeveMotion = trip.direction;
+      const release = () => {
+        if (releaseBook !== release) return;
+        book.style.removeProperty("view-transition-name");
+        if (entering) delete root.dataset.sleeveMotion;
+        releaseBook = undefined;
+      };
+      releaseBook = release;
+      transition.finished.then(release, release);
+    }
+    window.addEventListener("pageswap", event => bridge(location.href, event.activation?.entry?.url, event.viewTransition, false));
+    window.addEventListener("pagereveal", event => {
+      const activation = window.navigation?.activation;
+      if (activation?.navigationType !== "reload") {
+        bridge(activation?.from?.url || document.referrer, location.href, event.viewTransition, true);
+      }
+    });
+  })();
+</script>

@@ -1,77 +1,97 @@
 :root {
+  --sans: "Instrument Sans", "Avenir Next", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "Book Antiqua", serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+}
+
+:root {
   color-scheme: light;
-  --bg: #f5f1e8;
-  --bg-elevated: rgba(255, 252, 245, 0.82);
-  --surface-strong: #fffcf5;
-  --surface-subtle: rgba(255, 255, 255, 0.55);
-  --text: #1f1e1a;
-  --muted: #686253;
-  --line: rgba(31, 30, 26, 0.12);
-  --accent: #b24c2c;
-  --accent-soft: rgba(178, 76, 44, 0.14);
-  --accent-line: rgba(178, 76, 44, 0.3);
+  --bg: #f2eee4;
+  --bg-elevated: #f8f5ec;
+  --surface-strong: #fffaf1;
+  --surface-subtle: #e8e2d4;
+  --text: #23221e;
+  --muted: #605c50;
+  --line: #3b34284d;
+  --accent: #243ba4;
+  --accent-soft: #273daf12;
+  --accent-line: #233cab80;
   --shadow: 0 5px 18px rgba(33, 26, 15, 0.035);
-  --header-bg: rgba(245, 241, 232, 0.9);
-  --footer-bg: rgba(255, 251, 244, 0.65);
-  --paper-gradient: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(255, 248, 240, 0.82));
-  --on-emphasis: #fff8f0;
-  --on-emphasis-muted: rgba(255, 248, 240, 0.7);
+  --header-bg: #f2eee4;
+  --footer-bg: #e5dfd1;
+  --paper-gradient: linear-gradient(135deg, #faf7ee, #eee8dc);
+  --on-emphasis: #fff8e6;
+  --on-emphasis-muted: #d7d0c0;
   --code-bg: #1d1d1b;
   --code-text: #f5efe4;
-  --atlas-bg: #f6f4ef;
-  --atlas-ink: #303a3c;
-  --atlas-muted: #617169;
-  --atlas-line: #67756c33;
-  --atlas-surface: #fffdf9f5;
+  --atlas-bg: #f6f2e8;
+  --atlas-ink: #25382f;
+  --atlas-muted: #626b5d;
+  --atlas-line: #58634d42;
+  --atlas-surface: #fffcf3;
+  --atlas-seal: #a3472f;
   --atlas-soft: #ebece580;
   --atlas-active: #fffdf8;
   --atlas-dot: #8f9e9b;
   --atlas-halo-one: #b7cdd425;
   --atlas-halo-two: #bdb1cf20;
-  --atlas-vla: #426f80;
-  --atlas-world: #796595;
+  --atlas-vla: #376c61;
+  --atlas-world: #77557c;
   --atlas-action: #896337;
-  --atlas-reasoning: #946073;
+  --atlas-reasoning: #905d70;
   --atlas-data: #47735e;
   --atlas-evaluation: #9e5d46;
+  --atlas-generative: #8d536a;
+  --atlas-rl: #506d39;
+  --atlas-foundations: #795c32;
+  --atlas-uncategorized: #4a6580;
+  --atlas-vision: #366d75;
+  --atlas-agents: #69588f;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171b20;
-  --bg-elevated: #20262d;
-  --surface-strong: #282f37;
-  --surface-subtle: #252c34;
-  --text: #e6e7e4;
-  --muted: #abb1b5;
-  --line: #e0e6e51c;
-  --accent: #e7a081;
-  --accent-soft: #e7a08118;
-  --accent-line: #e7a08166;
+  --bg: #201f1c;
+  --bg-elevated: #282723;
+  --surface-strong: #2e2c27;
+  --surface-subtle: #34322c;
+  --text: #f2eddd;
+  --muted: #bfb9aa;
+  --line: #d6cebb52;
+  --accent: #afbaff;
+  --accent-soft: #aebcff18;
+  --accent-line: #b0bcff85;
   --shadow: 0 5px 18px #0000001f;
-  --header-bg: #171b20ed;
-  --footer-bg: #1b2026;
-  --paper-gradient: linear-gradient(160deg, #272e36, #20262d);
-  --on-emphasis: #20252b;
-  --on-emphasis-muted: #465058;
-  --code-bg: #11161c;
+  --header-bg: #201f1c;
+  --footer-bg: #171713;
+  --paper-gradient: linear-gradient(135deg, #302e28, #24231f);
+  --on-emphasis: #23231f;
+  --on-emphasis-muted: #4c463c;
+  --code-bg: #171815;
   --code-text: #e0e6ed;
-  --atlas-bg: #171b20;
-  --atlas-ink: #dde5e5;
-  --atlas-muted: #a5b4b5;
-  --atlas-line: #b3c4c529;
-  --atlas-surface: #212a30f5;
+  --atlas-bg: #18201e;
+  --atlas-ink: #e6e9db;
+  --atlas-muted: #acb6a9;
+  --atlas-line: #c4cfb83d;
+  --atlas-surface: #222d29;
+  --atlas-seal: #e49470;
   --atlas-soft: #273138a6;
   --atlas-active: #34424b;
   --atlas-dot: #71848c;
   --atlas-halo-one: #4364721f;
   --atlas-halo-two: #7965951c;
-  --atlas-vla: #8cbed0;
+  --atlas-vla: #8dc4ad;
   --atlas-world: #b6a8d0;
   --atlas-action: #cfb082;
   --atlas-reasoning: #d3a4b7;
   --atlas-data: #94c4aa;
   --atlas-evaluation: #d3a18e;
+  --atlas-generative: #dfadc8;
+  --atlas-rl: #b1ca95;
+  --atlas-foundations: #d4ba90;
+  --atlas-uncategorized: #adc5de;
+  --atlas-vision: #8fd4da;
+  --atlas-agents: #c4b3ed;
 }
 
 /* Preserve source figures and photographs; only the surrounding UI changes. */
@@ -88,3 +108,6 @@ html[data-theme="dark"] .astro-code span {
   color: var(--shiki-dark, #e0e6ed) !important;
   background-color: var(--shiki-dark-bg, #11161c) !important;
 }
+
+:root { --seal:#9d402b; }
+:root[data-theme="dark"] { --seal:#f2a080; }

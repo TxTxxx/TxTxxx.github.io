@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { clustersForTopics, demoClusters, topicLabelsFor } from "../src/lib/atlas-topics.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = name => readFileSync(path.join(root, name), "utf8");
@@ -9,12 +10,30 @@ const graph = JSON.parse(read("src/data/researchGraph.json"));
 const atlas = read("dist/atlas/index.html");
 const exported = JSON.parse(atlas.match(/<script[^>]*id="atlas-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
 const personal = exported.nodes.filter(node => node.fieldMode === "personal");
+const demoClusterIds = new Set(exported.nodes.filter(node => node.fieldMode === "demo").map(node => node.cluster));
+assert.deepEqual(demoClusterIds, new Set(demoClusters.map(cluster => cluster.id)));
+assert.deepEqual(clustersForTopics([]), ["uncategorized"]);
+assert.deepEqual(clustersForTopics(["independent-study"]), ["uncategorized"]);
+assert.deepEqual(clustersForTopics(["world model", "model-based-rl", "world-models"]), ["world", "rl"]);
+assert.deepEqual(clustersForTopics(["generative-models", "basic"]), ["generative", "foundations"]);
+assert.deepEqual(clustersForTopics(["visual-perception", "representation-learning", "agent-systems"]), ["vision", "agents"]);
+assert.deepEqual(topicLabelsFor(["世界模型", "model-based-rl", "world model"]), ["World Models", "Model-Based RL"]);
+assert.deepEqual(topicLabelsFor(["表征学习", "视觉感知"]), ["Representation Learning", "Visual Perception"]);
+assert.deepEqual(topicLabelsFor(["尚未归类"]), ["Uncategorized"]);
+for (const cluster of exported.clusters) {
+  for (const label of [cluster.label, cluster.mapLabel]) assert.doesNotMatch(label, /\p{Script=Han}/u);
+}
 assert.equal(personal.length, graph.nodes.filter(node => node.type === "paper").length);
 // Preserve the integration contract, including intentionally blank map labels.
 const fieldMap = { title: "title", status: "status", readingLevel: "readingLevel", sourceUrl: "sourceUrl", zoteroUri: "zoteroUri", atlasLabel: "atlasLabel", cardHtml: "atlasCardHtml", cardImageCount: "atlasCardImages", year: "year", maturity: "maturity" };
 for (const node of personal) {
   const source = graph.nodes.find(item => item.id === node.id);
   assert.ok(source, `Unknown personal node: ${node.id}`);
+  for (const field of ["topics", "methods", "tasks", "benchmarks"]) {
+    assert.deepEqual(node[field], source[field] ?? [], `${node.id}: changed ${field}`);
+  }
+  assert.deepEqual(node.fields, clustersForTopics(source.topics));
+  assert.deepEqual(node.topicLabels, topicLabelsFor(source.topics));
   for (const [outputKey, sourceKey] of Object.entries(fieldMap)) {
     assert.deepEqual(node[outputKey], source[sourceKey], `${node.id}: changed ${sourceKey}`);
   }

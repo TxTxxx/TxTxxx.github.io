@@ -2,7 +2,7 @@
 import "../styles/theme.css";
 ---
 
-<meta name="theme-color" content="#f5f1e8" />
+<meta name="theme-color" content="#f2eee4" />
 <script is:inline>
   (() => {
     const key = "txtxx-theme";
@@ -23,7 +23,7 @@ import "../styles/theme.css";
     const apply = () => {
       const theme = preference || (system.matches ? "dark" : "light");
       root.dataset.theme = theme;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#171b20" : "#f5f1e8");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#201f1c" : "#f2eee4");
       syncButtons();
       document.dispatchEvent(new CustomEvent("txtxx:themechange", { detail: { theme } }));
     };

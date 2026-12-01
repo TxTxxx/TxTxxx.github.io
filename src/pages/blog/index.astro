@@ -1,16 +1,244 @@
 ---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostCard from "../../components/PostCard.astro";
+import { blogCategoryLabels } from "../../lib/blog-categories";
+
+const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const featuredBySlot = new Map<number, (typeof posts)[number]>();
+
+for (const slot of [1, 2] as const) {
+  const candidates = posts.filter((post) => post.data.featured_slot === slot);
+  if (candidates.length > 0) {
+    featuredBySlot.set(
+      slot,
+      candidates.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())[0]
+    );
+  }
+}
+
+const featuredPosts = [1, 2]
+  .map((slot) => featuredBySlot.get(slot))
+  .filter(Boolean) as (typeof posts);
+
+for (const post of posts) {
+  if (featuredPosts.length >= 2) break;
+  if (!featuredPosts.some((featuredPost) => featuredPost.id === post.id)) {
+    featuredPosts.push(post);
+  }
+}
+
+const years = [...new Set(posts.map(post => post.data.date.getUTCFullYear()))].sort();
+const period = years.length > 1 ? `${years[0]}—${years[years.length - 1]}` : years[0];
+const archivePosts = posts.filter((post) => !featuredPosts.some((featuredPost) => featuredPost.id === post.id));
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0; url=/" />
-    <link rel="canonical" href="/" />
-    <meta name="robots" content="noindex" />
-    <title>正在前往博客 | TxTxx</title>
-  </head>
-  <body>
-    <p>正在前往博客。若未自动跳转，请<a href="/">打开博客首页</a>。</p>
-  </body>
-</html>
+<BaseLayout title="文章库 | TxTxx" description="机器学习与机器人研究的技术随笔、实验复现和生活记录。" pathname="/blog/" brandCaption="Article library">
+  <div class="library">
+    <header class="library-masthead" data-tape-destination>
+      <div class="catalogue-imprint">
+        <a class="shelf-return" href="/?tape=catalog"><span aria-hidden="true">←</span> 返回书架</a>
+        <span>{period} <i aria-hidden="true">/</i> 共 {posts.length} 篇</span>
+      </div>
+      <h1><em lang="en">Catalogue</em> <span>文章目录</span></h1>
+    </header>
+
+    {featuredPosts.length > 0 && <section class="featured-section" aria-labelledby="featured-heading">
+      <h2 id="featured-heading" class="library-subhead">本期选读</h2>
+      <div class="featured-grid">
+        {featuredPosts.map((post) => <PostCard post={post} variant="featured" />)}
+      </div>
+    </section>}
+
+    <section class="archive-section" aria-labelledby="archive-heading">
+      <div class="archive-heading">
+        <div class="archive-heading-copy">
+          <h2 id="archive-heading" class="library-subhead">分类书目</h2>
+          <span class="archive-count" data-filter-count role="status" aria-live="polite" aria-atomic="true">
+            显示 {archivePosts.length} 篇
+          </span>
+        </div>
+        <fieldset class="catalogue-view">
+          <legend>浏览方式</legend>
+          <label><input type="radio" id="list-mode" name="catalogue-view" value="list" checked /><span>书目</span></label>
+          <label><input type="radio" id="plates-mode" name="catalogue-view" value="plates" /><span>图版</span></label>
+        </fieldset>
+        <div class="archive-filters" role="group" aria-label="筛选下方文章">
+          <button type="button" class="archive-filter active" data-filter="all" aria-pressed="true" aria-controls="article-list">全部</button>
+          {Object.entries(blogCategoryLabels).map(([key, label]) => (
+            <button type="button" class="archive-filter" data-filter={key} aria-pressed="false" aria-controls="article-list">{label}</button>
+          ))}
+        </div>
+      </div>
+      <script is:inline>
+        (() => {
+          const views = document.querySelector(".catalogue-view");
+          if (!views) return;
+          try {
+            const saved = sessionStorage.getItem("txtxx-catalogue-view");
+            if (saved === "plates") views.querySelector("#plates-mode").checked = true;
+          } catch {}
+          views.addEventListener("change", event => {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement) || !input.checked) return;
+            try { sessionStorage.setItem("txtxx-catalogue-view", input.value); } catch {}
+          });
+        })();
+      </script>
+      <div class="archive-empty" data-empty-state hidden>
+        这个分类下暂无公开文章。<button type="button" class="archive-filter" data-clear-filter>查看全部文章</button>
+      </div>
+      <div class="archive-grid" id="article-list" data-archive-grid>
+        {archivePosts.map((post) => <PostCard post={post} />)}
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  const defaultCategory = "all";
+  const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".archive-filter[data-filter]"));
+  const archiveGrid = document.querySelector("[data-archive-grid]");
+  const archiveCards = Array.from(archiveGrid?.querySelectorAll<HTMLElement>(".post-card") ?? []);
+  const emptyState = document.querySelector("[data-empty-state]");
+  const filterCount = document.querySelector("[data-filter-count]");
+  const clearFilter = document.querySelector("[data-clear-filter]");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const motions = new Set<Animation>();
+  const stopMotion = () => {
+    motions.forEach(animation => animation.cancel());
+    motions.clear();
+  };
+  reducedMotion.addEventListener("change", stopMotion);
+  window.addEventListener("pagehide", stopMotion);
+  window.addEventListener("resize", stopMotion);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopMotion(); });
+  let activeCategory: string | null = null;
+
+  const applyFilter = (category: string) => {
+    if (category === activeCategory) return;
+    const animate = activeCategory !== null && !reducedMotion.matches;
+    // Capture the current visual position before cancelling an interrupted move.
+    const before = new Map(animate ? archiveCards.filter(card => !card.hasAttribute("hidden"))
+      .map(card => [card, card.getBoundingClientRect()] as const) : []);
+    stopMotion();
+    activeCategory = category;
+    // Store the filter in this history entry so Back/Forward restores it too.
+    try {
+      const url = new URL(window.location.href);
+      if (category === "all") url.searchParams.delete("category");
+      else url.searchParams.set("category", category);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {}
+    let visibleCount = 0;
+
+    archiveCards.forEach((card) => {
+      const matches = category === "all" || card.dataset.category === category;
+      card.toggleAttribute("hidden", !matches);
+      if (matches) visibleCount += 1;
+    });
+
+    filterButtons.forEach((button) => {
+      const isActive = button.dataset.filter === category;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+
+    if (filterCount) filterCount.textContent = `显示 ${visibleCount} 篇`;
+    if (emptyState && archiveGrid) {
+      emptyState.toggleAttribute("hidden", visibleCount !== 0);
+      archiveGrid.toggleAttribute("hidden", visibleCount === 0);
+    }
+    if (animate) {
+      // Read every destination together, then animate without changing layout.
+      const destinations = archiveCards.filter(card => !card.hasAttribute("hidden"))
+        .map(card => ({ card, rect: card.getBoundingClientRect() }));
+      destinations.forEach(({ card, rect }) => {
+        if (rect.bottom < 0 || rect.top > window.innerHeight || !card.animate) return;
+        const origin = before.get(card);
+        // Offscreen cards enter quietly instead of travelling an entire page.
+        const previous = origin && origin.bottom > 0 && origin.top < window.innerHeight ? origin : undefined;
+        const x = previous ? previous.left - rect.left : 0;
+        const y = previous ? previous.top - rect.top : 0;
+        if (previous && Math.abs(x) + Math.abs(y) < 1) return;
+        const animation = card.animate([
+          { transform: `translate(${x}px, ${y}px)`, opacity: previous ? 1 : 0.45 },
+          { transform: "translate(0, 0)", opacity: 1 }
+        ], { duration: previous ? 260 : 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+        motions.add(animation);
+        animation.onfinish = () => motions.delete(animation);
+      });
+    }
+  };
+
+  filterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const category = button.dataset.filter ?? defaultCategory;
+      applyFilter(category);
+    });
+  });
+
+  let initialCategory = defaultCategory;
+  try {
+    const requested = new URL(window.location.href).searchParams.get("category");
+    if (requested && filterButtons.some(button => button.dataset.filter === requested)) initialCategory = requested;
+  } catch {}
+  applyFilter(initialCategory);
+  document.dispatchEvent?.(new CustomEvent("txtxx:archive-ready"));
+  clearFilter?.addEventListener("click", () => {
+    applyFilter(defaultCategory);
+    document.querySelector<HTMLButtonElement>('[data-filter="all"]')?.focus();
+  });
+</script>
+
+<style>
+  .library { max-width:76rem; margin-inline:auto; }
+  .library-masthead { border-bottom:2px solid var(--text); padding-bottom:clamp(.9rem,2.1vw,2rem); }
+  .catalogue-imprint { display:flex; align-items:center; justify-content:space-between; gap:1rem; color:var(--muted); font:550 .82rem/1.5 var(--mono); }
+  .catalogue-imprint i { display:inline-block; margin-inline:.32rem; color:var(--line); }
+  .shelf-return { display:inline-flex; align-items:center; gap:.5rem; min-height:2.75rem; color:var(--accent); font:600 .85rem/1.5 var(--sans); }
+  .shelf-return:is(:hover,:focus-visible){ text-decoration:underline; text-underline-offset:.23em; }
+  h1 { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem clamp(1rem,4.5vw,4.5rem); margin:.65rem 0 0; color:var(--text); }
+  h1 em { font:italic 500 clamp(4.45rem,9.8vw,8.9rem)/.94 var(--serif); letter-spacing:-.075em; }
+  h1 span { color:var(--accent); font:650 clamp(1.28rem,3.1vw,2.9rem)/1.35 var(--serif); letter-spacing:-.035em; }
+  .featured-section { margin-top:clamp(1.35rem,2.9vw,2.75rem); }
+  .library-subhead { margin:0; font:650 clamp(1.45rem,2.8vw,2.1rem)/1.22 var(--serif); letter-spacing:-.04em; }
+  .featured-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2rem clamp(1.3rem,3.8vw,3.4rem); margin-top:1.2rem; }
+  .archive-section { margin-top:clamp(2.8rem,6.8vw,5.75rem); }
+  .archive-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; column-gap:1rem; row-gap:1.1rem; padding-bottom:.95rem; border-bottom:2px solid var(--text); }
+  .archive-heading-copy { display:flex; align-items:baseline; flex-wrap:wrap; gap:.6rem 1rem; }
+  .archive-count { color:var(--muted); font:.8rem/1.5 var(--mono); }
+  .catalogue-view { display:flex; align-items:center; justify-self:end; grid-column:2; grid-row:1 / 3; min-width:0; padding:0; margin:0; border:0; }
+  .catalogue-view legend {padding:0; margin:0 0 .2rem auto; color:var(--muted); font:550 .77rem/1.5 var(--sans);}
+  .catalogue-view label { position:relative; cursor:pointer; }
+  .catalogue-view input { position:absolute; width:1px; height:1px; opacity:0; }
+  .catalogue-view span { display:grid; place-items:center; min-width:3.2rem; min-height:2.75rem; border:1px solid var(--line); color:var(--muted); font:550 .85rem/1.4 var(--sans); }
+  .catalogue-view label + label {margin-left:-1px;}
+  .catalogue-view input:checked + span { border-color:var(--text); background:var(--text); color:var(--bg); }
+  .catalogue-view input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+  .archive-filters {display:flex; flex-wrap:wrap; gap:.2rem 1.25rem; grid-column:1; }
+  .archive-filter { position:relative; min-height:2.75rem; margin:0; padding:.4rem 0; border:0; background:transparent; color:var(--muted); font:550 .9rem/1.5 var(--sans); cursor:pointer; }
+  .archive-filter::after {content:""; position:absolute; inset:auto 0 .28rem; height:2px; background:currentColor; transform:scaleX(0); transform-origin:left; transition:transform .2s ease;}
+  .archive-filter:is(.active,:hover,:focus-visible){color:var(--accent);}
+  .archive-filter:is(.active,:hover,:focus-visible)::after{transform:scaleX(1);}
+  .archive-empty { padding:1rem 0; color:var(--muted); line-height:1.75; }
+  .archive-empty button {margin-left:.5rem; text-decoration:underline; color:var(--accent); text-underline-offset:3px;}
+  .archive-grid {display:grid; grid-template-columns:1fr;}
+  .library:has(#plates-mode:checked) .archive-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.4rem clamp(1.25rem,2.2vw,2rem); }
+  .archive-grid[hidden], .archive-empty[hidden] { display: none; }
+  @media(max-width:930px) {
+    .featured-grid {grid-template-columns:1fr;gap:1.6rem;}
+    .library:has(#plates-mode:checked) .archive-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @media(max-width:650px) {
+    .archive-heading {grid-template-columns:1fr auto;row-gap:.45rem;}
+    .catalogue-view {grid-row:1;}.catalogue-view legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+    .archive-filters {grid-column:1/-1;gap:.2rem .95rem;}.catalogue-view span{min-width:2.6rem;}
+    .library:has(#plates-mode:checked) .archive-grid {grid-template-columns:minmax(0,1fr);}
+    h1 {column-gap:1rem;} h1 em {font-size:clamp(3.4rem,12.6vw,5rem);}
+  }
+  @media(prefers-reduced-motion:reduce){.archive-filter::after{transition:none;}}
+</style>

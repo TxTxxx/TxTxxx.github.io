@@ -1,0 +1,309 @@
+---
+import BookJacket from "./BookJacket.astro";
+import type { Volume } from "../data/tapes";
+
+interface Props { tapes: readonly Volume[] }
+const { tapes: collection } = Astro.props;
+const initial = Math.max(0, collection.findIndex(volume => volume.slug === "wbcd"));
+const selected = collection[initial];
+const specialVolumes = collection.filter(volume => volume.kind !== "article");
+const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达", catalog: "总目" } as const;
+---
+
+{selected && <section class="tape-shelf" data-tape-shelf aria-label="选书架">
+  <header class="library-heading">
+    <slot name="heading" />
+    {specialVolumes.length > 0 && <nav class="shelf-bookmarks" aria-label="特殊卷书签">
+      {specialVolumes.map(volume => (
+        <a href={`#book-${volume.slug}`} data-jump-volume={volume.slug}
+          aria-label={`翻到${volume.title}`} aria-current={volume.slug === selected.slug ? "true" : undefined}
+          style={`--bookmark-paper:${volume.stock};--bookmark-ink:${volume.ink}`}>
+          <span class="bookmark-ribbon" aria-hidden="true"></span>
+          {volume.kind === "catalog" ? volume.title : volume.cover}
+        </a>
+      ))}
+    </nav>}
+  </header>
+  <div class="shelf-stage" data-shelf-stage role="group" aria-label="翻阅书架" tabindex="-1">
+    <div class="shelf-track"><div class="shelf-belt">
+      {collection.map((volume, i) => {
+        const half = Math.floor(collection.length / 2);
+        const slot = ((i - initial + half + collection.length) % collection.length) - half;
+        return (
+          <a class="tape" id={volume.kind !== "article" ? `book-${volume.slug}` : undefined} href={volume.href} data-tape-link={volume.slug}
+            data-title={volume.title} data-label={volume.label} data-slot={slot}
+            data-active={i === initial ? "true" : undefined} data-offstage={Math.abs(slot)>15 ? "" : undefined}
+            aria-label={volume.title} aria-current={i === initial ? "true" : undefined}
+            data-volume-kind={volume.kind}
+            data-imprint={volume.label.split(" / ")[0].toLowerCase()}
+            style={`--stock:${volume.stock};--ink:${volume.ink};--letters:${Math.max(1,Array.from(volume.spine).length)};--slot:${slot};--side:${Math.sign(slot)};--open:${i === initial ? 1 : 0}`}>
+            <span class="tape-lean" aria-hidden="true"><span class="tape-box">
+              <span class="page-head"></span><span class="page-edge"></span>
+              <span class="box-face spine">
+                {volume.kind && volume.kind !== "article" ? (
+                  <span class="spine-special"><i aria-hidden="true"></i>{kinds[volume.kind]}</span>
+                ) : <span class="spine-code"></span>}
+                <b>{volume.spine}</b><span class="book-folio" title={volume.folio}>{volume.folio.length > 5 ? volume.folio.slice(-4) : volume.folio}</span>
+              </span>
+              <span class="box-face sleeve" data-tape-cover={volume.slug}>
+                <BookJacket volume={volume} />
+                <span class="sleeve-gloss"></span>
+              </span>
+            </span></span>
+          </a>
+        );
+      })}
+    </div></div>
+  </div>
+  <div class="shelf-controls">
+    <div class="shelf-turn">
+      <button class="shelf-arrow" data-step="-1" type="button" aria-label="上一本">
+        <svg viewBox="0 0 28 18" fill="none" aria-hidden="true"><path d="M25 9H3m7-7L3 9l7 7"/></svg>
+      </button>
+      <button class="shelf-arrow" data-step="1" type="button" aria-label="下一本">
+        <svg viewBox="0 0 28 18" fill="none" aria-hidden="true"><path d="M3 9h22m-7-7 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="shelf-caption">
+      <a class="shelf-caption-link" href={selected.href} data-tape-link={selected.slug} data-active="true">
+        <span class="shelf-caption-label">{selected.label}</span>
+        <span class="shelf-caption-title"><span data-caption-title>{selected.title}</span>
+          <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2.5 12.5 12.5 2.5m-9 0h9v9"/></svg>
+        </span>
+      </a>
+    </div>
+    <span class="shelf-status" role="status" aria-atomic="true"></span>
+    <details class="shelf-directory" data-shelf-directory>
+      <summary><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3v14m4-14v14m4-14v14m3-13 4 12"/></svg>书架目录 <span>{collection.length}</span></summary>
+      <div class="directory-panel">
+        <label class="directory-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.3"/><path d="m12 12 5 5"/></svg><input type="search" placeholder="搜索书名或分类" aria-label="搜索书架目录" /></label>
+        <ol class="directory-list">
+          {collection.map(volume => <li>
+            <a href={volume.href} data-select-volume={volume.slug} data-volume-kind={volume.kind} data-category={volume.category} aria-current={volume.slug===selected.slug?"true":undefined}>
+              <span class="directory-folio" data-long={volume.folio.length > 5 ? "" : undefined} style={`--stock:${volume.stock};--ink:${volume.ink}`}>{volume.folio}</span>
+              <span class="directory-titles"><strong>{volume.title}</strong>{volume.kind === "article" && <small>{volume.category}</small>}</span>
+              {volume.kind && volume.kind !== "article" && <span class="directory-special">{kinds[volume.kind]}</span>}
+            </a>
+          </li>)}
+        </ol>
+        <p class="directory-empty" hidden>没有匹配的书。</p>
+      </div>
+    </details>
+  </div>
+</section>}
+<noscript>
+  <style is:inline>
+    [data-tape-shelf] .shelf-stage { overflow-x:auto; padding:1rem; height:auto; }
+    [data-tape-shelf] .shelf-track { position:relative; }
+    [data-tape-shelf] .shelf-belt { position:relative; display:flex; width:max-content; gap:1rem; transform:none; }
+    [data-tape-shelf] .shelf-stage::before { display:none; }
+    [data-tape-shelf] [data-shelf-stage] a[data-tape-link] { position:relative; top:auto; left:auto; flex:0 0 var(--cover); width:var(--cover); visibility:visible; transform:none; }
+    [data-tape-shelf] [data-shelf-stage] .tape-box { transform:perspective(1200px) rotateY(-90deg); }
+    [data-tape-shelf] .shelf-turn, [data-tape-shelf] .directory-search { display:none; }
+  </style>
+</noscript>
+
+<style>
+  .tape-shelf {
+    --tape-height: clamp(300px,40svh,370px);
+    --spine: calc(var(--tape-height) * .143);
+    --cover: calc(var(--tape-height) * .68);
+    --step: calc(var(--spine) + clamp(18px, 1.65vw, 26px));
+    --margin: calc((var(--cover) - var(--spine)) * .55);
+    --shelf-blue: var(--accent);
+    --floor-ink: #49321c;
+    --cloth: repeating-linear-gradient(92deg, #fff2 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(2deg, #20170c1c 0 1px, transparent 1px 3px);
+    position:relative; width:100%; color:var(--text); isolation:isolate;
+  }
+  :global(html[data-theme="dark"]) .tape-shelf { --floor-ink:#000; }
+  .library-heading { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap;
+    gap:.85rem 1.5rem; padding:clamp(1.5rem,3vw,2.85rem) 0 .35rem; }
+  .shelf-bookmarks { display:flex; align-items:center; flex-wrap:wrap; gap:0 .22rem; max-width:100%; }
+  .shelf-bookmarks a { position:relative; display:inline-flex; align-items:center; gap:.43rem; min-height:44px; padding:0 .65rem;
+    color:var(--muted); font:550 .84rem/1.25 var(--sans); white-space:nowrap; }
+  .bookmark-ribbon { width:.6rem; height:1rem; flex:none; background:var(--bookmark-paper);
+    box-shadow:inset 1px 0 0 color-mix(in srgb,var(--bookmark-ink) 65%,transparent);
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%); transition:transform .16s ease-out; }
+  :global(html[data-theme="dark"]) .bookmark-ribbon { background:color-mix(in srgb,var(--bookmark-paper) 72%,var(--text)); }
+  .shelf-bookmarks a::after { content:""; position:absolute; inset:auto .65rem .25rem; height:1px; background:currentColor;
+    transform:scaleX(0); transform-origin:left; transition:transform .18s ease; }
+  .shelf-bookmarks a:is([aria-current],:hover,:focus-visible) { color:var(--text); }
+  .shelf-bookmarks a:is([aria-current],:hover,:focus-visible)::after { transform:scaleX(1); }
+  .shelf-bookmarks a:is([aria-current],:hover,:focus-visible) .bookmark-ribbon { transform:translateY(-2px); }
+  .shelf-bookmarks a:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .shelf-stage {
+    position:relative; width:100%; height:calc(var(--tape-height) + clamp(6rem,9vw,8.25rem)); overflow:clip; isolation:isolate;
+    touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; outline:none;
+    background:radial-gradient(ellipse at 50% 66%,color-mix(in srgb,var(--surface-subtle) 52%,transparent),transparent 71%);
+  }
+  .shelf-stage::before {
+    position:absolute; content:""; inset-inline:-4%; top:calc(50% + var(--tape-height)/2 - 3px); height:calc(var(--tape-height)*.145);
+    background:radial-gradient(ellipse,color-mix(in srgb,var(--floor-ink) 31%,transparent),color-mix(in srgb,var(--floor-ink) 15%,transparent) 47%,transparent 73%);
+    transform:translateY(-35%); filter:blur(4px); pointer-events:none;
+  }
+  .shelf-stage::after { content:""; position:absolute; pointer-events:none; visibility:hidden; width:var(--step); height:var(--margin); }
+  .shelf-track, .shelf-belt { position:absolute; inset:0; }
+  [data-travelling] .shelf-track, [data-travelling] .shelf-belt { will-change:transform; }
+  .tape-shelf[data-shelf-ready] .tape { width:var(--spine); }
+  .tape-shelf[data-shelf-ready]:not([data-travelling]) .tape[data-active] { width:var(--cover); }
+  .tape[data-parked] .sleeve { content-visibility:hidden; box-shadow:none; }
+  @media(min-width:900px) {
+    .shelf-stage { width:min(calc(100vw - 2rem),calc(100% + 8.5rem)); left:50%; transform:translateX(-50%); }
+  }
+  .tape {
+    --lift:calc(var(--open)*var(--tape-height)*-.033);
+    position:absolute; top:50%; left:50%; height:var(--tape-height);
+    width:calc(var(--spine) + (var(--cover) - var(--spine))*var(--open));
+    border-radius:2px; color:var(--ink); -webkit-tap-highlight-color:transparent;
+    transform:translate(-50%,-50%) translateX(calc(var(--slot)*var(--step) + var(--side)*var(--margin)));
+  }
+  .tape[data-offstage] { visibility:hidden; }
+  .tape:focus-visible,.shelf-arrow:focus-visible,.shelf-caption-link:focus-visible,summary:focus-visible,.directory-list a:focus-visible,.directory-search input:focus-visible {
+    outline:2px solid var(--shelf-blue); outline-offset:3px;
+  }
+  .tape-lean { position:absolute; inset:0; pointer-events:none; transform-style:preserve-3d;
+    transform:translateY(var(--hover-lift,0px)) rotateX(var(--aim-pitch,0deg)) rotateY(var(--aim-yaw,0deg)); transition:transform 190ms ease-out; }
+  @media(hover:hover) and (pointer:fine) {
+    .tape-shelf:not([data-travelling]) .tape:hover { --hover-lift:-7px; }
+    .tape-shelf:not([data-travelling]) .tape[data-active]:hover { --hover-lift:-2px; }
+  }
+  .tape-box { position:absolute; top:0; left:50%; width:0; height:100%; transform-style:preserve-3d; pointer-events:none;
+    transform:perspective(1500px) translate3d(0,var(--lift),calc(var(--open)*var(--tape-height)*.10)) rotateZ(calc(-3.2deg*var(--open))) rotateX(calc(-.25deg - var(--open)*1.5deg)) rotateY(calc(-2deg - var(--open)*81deg)); }
+  .box-face { position:absolute; top:0; height:100%; overflow:hidden; background-color:var(--stock); border:1px solid #272216; color:var(--ink);
+    text-align:left; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .box-face::before,.box-face::after { position:absolute; inset:0; content:""; pointer-events:none; z-index:1; }
+  .spine::before { opacity:.28; background-image:var(--cloth); }
+  .box-face::after { box-shadow:inset 2px 0 1px #fff5,inset -2px 0 2px #17150e55,inset 0 1px 1px #fff6,inset 0 -2px 1px #17150e66; }
+  .spine {
+    left:calc(var(--spine)/-2); width:var(--spine); display:grid; grid-template-rows:13% minmax(0,1fr) 14%; justify-items:center; align-items:center;
+    border-radius:35% 25% 17% 18% / 1.1% 1.2% .9% .8%; transform:translateZ(calc(var(--cover)/2));
+    background-image:linear-gradient(90deg,#1d170f40,transparent 18%,#fff2 30%,transparent 56%,#17130e30 94%),
+      linear-gradient(0deg,transparent 11%,color-mix(in srgb,var(--ink) 55%,transparent) 11.25%,transparent 11.8% 87%,color-mix(in srgb,var(--ink) 65%,transparent) 87.3%,transparent 87.7%);
+  }
+  .spine::after { background:linear-gradient(90deg,#211a15,transparent 38%); opacity:.11; }
+  .tape[data-active] .spine::after { opacity:.48; }
+  .spine-code { width:58%; height:9px; border-block:1px solid currentColor; transform:scaleY(.76); position:relative; }
+  .spine-code::before { content:""; position:absolute; width:4px; height:4px; top:50%; left:50%; background:currentColor; transform:translate(-50%,-50%) rotate(45deg); }
+  .spine b { font:800 min(calc(var(--tape-height)*.089),calc(var(--tape-height)*.89/var(--letters)))/1.06 "Arial Narrow",var(--sans); letter-spacing:-.055em; writing-mode:vertical-rl; max-height:97%; overflow:hidden; white-space:nowrap; }
+  .book-folio { font:650 calc(var(--tape-height)*.033)/1 var(--mono); letter-spacing:.03em; border:1px solid color-mix(in srgb,currentColor 60%,transparent); padding:.16em .34em; }
+  /* The physical trim and spine lettering belong to each publication series. */
+  .tape-box { top:var(--trim,0%); height:calc(100% - var(--trim,0%)); }
+  [data-imprint="model notes"] { --trim:4%; }
+  [data-imprint="model notes"] .spine b { font-family:"Baskerville",var(--serif); font-style:italic; font-weight:600; letter-spacing:-.055em; }
+  [data-imprint="model notes"] .spine-code { border-block:0; width:20%; height:auto; aspect-ratio:1; border:1px solid; border-radius:50%; }
+  [data-imprint="model notes"] .spine-code::before { border-radius:50%; width:2px; height:2px; }
+  [data-imprint="openvla"] { --trim:2%; }
+  [data-imprint="openvla"] .spine-code { width:52%; height:37%; border:0; background:repeating-linear-gradient(-58deg,transparent 0 3px,currentColor 3px 4px); }
+  [data-imprint="openvla"] .spine-code::before { display:none; }
+  [data-imprint="engineering"] { --trim:6%; }
+  [data-imprint="engineering"] .spine b { font-family:var(--mono); font-size:calc(var(--tape-height)*.069); letter-spacing:-.045em; font-weight:550; }
+  [data-imprint="engineering"] .book-folio, [data-imprint="openvla"] .book-folio { color:var(--stock); background:var(--ink); }
+  [data-tape-link="atlas"] .spine b,[data-tape-link="radar"] .spine b { font-family:var(--serif); font-weight:500; letter-spacing:-.035em; }
+  [data-tape-link="atlas"] .spine-code { width:9px; height:9px; border:1px solid currentColor; transform:rotate(45deg); }
+  [data-tape-link="radar"] { --trim:3%; }
+  [data-tape-link="radar"] .spine-code { border:3px double currentColor; width:12px; height:12px; border-radius:50%; }
+  [data-tape-link="radar"] .spine-code::before { border-radius:50%; width:2px; height:2px; }
+  .spine-special {
+    align-self:stretch; justify-self:stretch; display:flex; gap:.28em; align-items:center; justify-content:center;
+    margin:.2em 1px; padding:0 1px; border-block:3px double currentColor;
+    background:var(--ink); color:var(--stock); font:750 clamp(9px,.7vw,12px)/1 var(--sans); letter-spacing:.015em;
+  }
+  .spine-special i { width:.72em; height:.72em; border:1px solid currentColor; }
+  [data-volume-kind="series"] .spine-special i { border:0; border-inline:3px double; }
+  [data-volume-kind="atlas"] .spine-special i { border-radius:50% 0; transform:rotate(-45deg); }
+  [data-volume-kind="radar"] .spine-special i { border:3px double; border-radius:50%; }
+  [data-volume-kind="catalog"] .spine-special i { border:0; border-block:3px double; }
+  .tape:not([data-volume-kind="article"]) .spine {
+    border-inline:2px solid color-mix(in srgb,var(--ink) 75%,var(--stock));
+    box-shadow:inset 4px 0 2px #fff2,inset -4px 0 3px #17120e38;
+  }
+  .directory-special {
+    margin-left:auto; flex:none; padding:.24em .5em; border:1px solid var(--accent-line);
+    border-radius:2px; color:var(--accent); background:var(--accent-soft); font:650 .66rem/1.15 var(--sans);
+  }
+  .directory-folio[data-long] { font-size:.5rem; overflow-wrap:anywhere; line-height:1.15; }
+  @media(max-width:760px) {
+    .spine-special { gap:0; font-size:9px; }
+    .spine-special i { display:none; }
+  }
+  .sleeve { left:calc(var(--cover)/-2); width:var(--cover); display:block; border-radius:1px 3px 3px 1px; transform:rotateY(90deg) translateZ(calc(var(--spine)/2));
+    box-shadow:4px 10px 11px -6px #30231a80,6px 18px 20px -13px #21190f66; }
+  .tape:not([data-parked]) .sleeve { pointer-events:auto; }
+  .sleeve::after { background:linear-gradient(90deg,#1b130e40,transparent 2.2%,#fff3 3%,#2a211339 3.8%,transparent 5%); }
+  .page-head,.page-edge { position:absolute; backface-visibility:hidden; pointer-events:none;
+    border:2px solid var(--stock); background:repeating-linear-gradient(90deg,#ede3cd 0 1px,#c3b698 1px 2px,#dfd4bb 2px 3px); }
+  .page-head { left:calc(var(--spine)/-2); top:calc(var(--cover)/-2 + 1px); width:var(--spine); height:var(--cover); transform:rotateX(90deg); }
+  .page-edge { top:1px; left:calc(var(--spine)/-2); width:var(--spine); height:calc(100% - 2px); transform:rotateY(180deg) translateZ(calc(var(--cover)/2 - 2px)); }
+  .sleeve-gloss { position:absolute; inset:-30% -45%; z-index:2; pointer-events:none;
+    background:linear-gradient(110deg,transparent 34%,#fff7dd2a 49%,#fffbe91a 52%,transparent 62%);
+    opacity:0; transform:translateX(var(--gloss-offset,0%)); transition:transform 160ms ease-out,opacity 160ms ease-out; }
+  .tape[data-aimed] .sleeve-gloss { opacity:.78; }
+  .shelf-controls { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(0,3fr) minmax(7rem,1fr); align-items:center;
+    gap:1rem; width:min(100%,75rem); margin-inline:auto; padding-block:clamp(.85rem,1.8vw,1.4rem); border-top:1px solid var(--line); position:relative; z-index:3; }
+  .shelf-status { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .shelf-turn { display:flex; gap:.45rem; }
+  .shelf-arrow { display:grid; place-items:center; width:43px; height:43px; padding:0; border:1px solid color-mix(in srgb,var(--text) 47%,transparent); border-radius:50%;
+    background:transparent; color:var(--text); cursor:pointer; }
+  .shelf-arrow svg { width:21px; stroke:currentColor; stroke-width:1.3; }
+  .shelf-arrow:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .shelf-caption { display:grid; justify-items:center; min-width:0; }
+  .shelf-caption-link { display:flex; align-items:center; flex-direction:column; justify-content:center; min-height:44px; color:var(--text); text-decoration:none; text-align:center; }
+  .shelf-caption-label { color:var(--shelf-blue); font:650 clamp(.58rem,1.05vw,.69rem)/1.4 var(--mono); letter-spacing:.1em; }
+  .shelf-caption-title { display:flex; align-items:baseline; justify-content:center; gap:.36em; margin-top:.23em; font:600 clamp(1.4rem,2.25vw,2.1rem)/1.3 var(--serif); letter-spacing:-.03em; }
+  .shelf-caption-title svg { flex:none; width:.47em; height:.47em; stroke:var(--shelf-blue); stroke-width:1.65; }
+  .shelf-caption-link:hover { color:var(--shelf-blue); }
+  .shelf-directory { position:relative; justify-self:end; }
+  .shelf-directory summary { display:flex; align-items:center; justify-content:center; gap:.5em; min-height:44px; color:var(--text);
+    font:630 .82rem/1 var(--sans); cursor:pointer; list-style:none; white-space:nowrap; }
+  .shelf-directory summary::-webkit-details-marker { display:none; }
+  .shelf-directory summary svg { width:1.25em; height:1.25em; }
+  .shelf-directory summary span { color:var(--accent); font:500 .72rem/1 var(--mono); }
+  .shelf-directory[open] summary,.shelf-directory summary:hover { color:var(--accent); }
+  .directory-panel { position:absolute; bottom:calc(100% + .6rem); right:0; width:min(24rem,calc(100vw - 2rem)); background:var(--bg-elevated); color:var(--text); border:1px solid var(--line);
+    padding:.75rem; border-radius:5px; box-shadow:0 8px 35px #17110730; }
+  .directory-search { display:flex; align-items:center; gap:.52rem; padding:.1rem .65rem; border:1px solid var(--line); margin:0 0 .45rem; }
+  .directory-search svg { flex:none; width:1.05rem; color:var(--muted); }
+  .directory-search input { width:100%; border:0; background:transparent; color:var(--text); height:2.55rem; font:400 16px/1.35 var(--sans); }
+  .directory-list { display:block; max-height:min(19rem,43svh); overflow:auto; overscroll-behavior:contain; margin:0; padding:0 .15rem 0 0; list-style:none; scrollbar-width:thin; }
+  .directory-list li { border-bottom:1px solid var(--line); }
+  .directory-list li[hidden],.directory-empty[hidden] { display:none; }
+  .directory-list a { display:flex; min-height:44px; align-items:center; gap:.7rem; color:var(--text); text-decoration:none; padding:.43rem .45rem; }
+  .directory-list a:is([aria-current],:hover,:focus-visible) { background:var(--accent-soft); }
+  .directory-list a:focus-visible { outline-offset:-2px; }
+  .directory-folio { display:grid; place-items:center; flex:none; width:1.8rem; min-height:2.2rem; padding:.1rem; border-left:3px solid color-mix(in srgb,var(--ink) 32%,var(--stock)); border-radius:2px;
+    background:var(--stock); color:var(--ink); font:650 .58rem/1 var(--mono); overflow-wrap:anywhere; }
+  .directory-titles { display:grid; gap:.22rem; }
+  .directory-titles strong { font:600 .88rem/1.35 var(--sans); }
+  .directory-titles small,.directory-empty { color:var(--muted); font:.7rem/1.3 var(--sans); }
+  .directory-empty { padding:.5rem; }
+  @media(max-width:760px) {
+    .tape-shelf { --step:calc(var(--spine) + clamp(11px,2.8vw,17px)); --tape-height:clamp(227px,39vw,285px); --spine:calc(var(--tape-height)*.13); --cover:calc(var(--tape-height)*.64); }
+    .library-heading { margin-inline:var(--page-gutter); padding-top:1.4rem; gap:.5rem 1rem; }
+    .shelf-bookmarks { gap:0 .22rem; }
+    .shelf-bookmarks a { padding-inline:.37rem; gap:.32rem; font-size:.8rem; }
+    .shelf-bookmarks a:first-child { padding-left:0; }
+    .shelf-bookmarks a::after { inset-inline:.37rem; }
+    .shelf-bookmarks a:first-child::after { left:0; }
+    .shelf-stage { height:calc(var(--tape-height) + 5.3rem); }
+    .shelf-controls { width:calc(100% - 2 * var(--page-gutter, 1rem)); }
+    .spine b { font-size:min(calc(var(--tape-height)*.083),calc(var(--tape-height)*.89/var(--letters))); }
+  }
+  @media(max-width:540px) {
+    .shelf-controls { grid-template-columns:1fr auto; grid-template-areas:"caption caption" "turn directory"; row-gap:.55rem; }
+    .shelf-caption { grid-area:caption; }
+    .shelf-turn { grid-area:turn; }
+    .shelf-directory { grid-area:directory; }
+    .shelf-caption-title { font-size:clamp(1.32rem,5vw,1.57rem); }
+  }
+  @media(max-width:360px) {
+    .shelf-bookmarks { width:100%; justify-content:space-between; gap:0; }
+    .shelf-bookmarks a { padding-inline:0; gap:.22rem; font-size:.75rem; }
+    .bookmark-ribbon { width:.46rem; height:.9rem; }
+    .shelf-bookmarks a::after { inset-inline:0; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .tape-shelf .shelf-track,.tape-shelf .tape .tape-lean { transform:none; }
+    .tape-lean,.sleeve-gloss,.bookmark-ribbon,.shelf-bookmarks a::after { transition:none; }
+  }
+</style>

@@ -1,7 +1,6 @@
 ---
 import "../styles/global.css";
-import "../styles/navigation-motion.css";
-import "katex/dist/katex.min.css";
+import ArchiveMotion from "../components/ArchiveMotion.astro";
 import { siteMeta } from "../data/profile";
 import ThemeHead from "../components/ThemeHead.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
@@ -14,6 +13,9 @@ interface Props {
   pathname?: string;
   canonicalPath?: string;
   image?: string;
+  brandCaption?: string;
+  shelfSlug?: string;
+  hasBookCover?: boolean;
 }
 
 const {
@@ -22,20 +24,23 @@ const {
   variant = "blog",
   pathname = Astro.url.pathname,
   canonicalPath = Astro.url.pathname,
-  image
+  image,
+  brandCaption = "私人书架"
 } = Astro.props;
 
 const canonicalUrl = new URL(canonicalPath, Astro.site);
 const imageUrl = image ? new URL(image, Astro.site) : undefined;
 
-const navItems = [
-  { href: "/", label: "Blog" },
-  { href: "/papers", label: "Paper Radar" },
-  { href: "/atlas", label: "Atlas" },
-  { href: "/about", label: "About" }
-];
-const sectionPath = pathname.replace(/\/$/, "") || "/";
-const activeNav = sectionPath === "/blog" || sectionPath.startsWith("/blog/") ? "/" : sectionPath;
+const home = Astro.url.pathname === "/";
+const section = pathname.split("/").filter(Boolean)[0];
+const sectionVolumes: Record<string, string> = { blog: "catalog", papers: "radar", series: "openvla" };
+const shelfSlug = Astro.props.shelfSlug ?? sectionVolumes[section];
+const shelfHref = shelfSlug ? `/?${new URLSearchParams({ tape: shelfSlug })}` : "/";
+const reading = /^\/(?:blog\/.+|papers\/deep-dive\/.+)\/$/.test(Astro.url.pathname);
+const homeLabel = variant === "academic" ? "TxTxx bookshelf" : "TxTxx 书架";
+// Astro bundles plain script tags. Add the render hint to its emitted module
+// so the shelf is in position when the browser takes its return snapshot.
+const beforePaint = await Astro.slots.render("before-paint");
 ---
 
 <!doctype html>
@@ -44,11 +49,15 @@ const activeNav = sectionPath === "/blog" || sectionPath.startsWith("/blog/") ? 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <ThemeHead />
+    <ArchiveMotion />
+    {Astro.props.hasBookCover && <link rel="expect" blocking="render" href="#edition-cover" media="(prefers-reduced-motion: no-preference)" />}
+    {beforePaint && <Fragment set:html={beforePaint.replace("<script", '<script blocking="render"')} />}
+    <slot name="head" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
-    <meta property="og:type" content="article" />
+    <meta property="og:type" content={Astro.url.pathname.startsWith("/blog/") && Astro.url.pathname !== "/blog/" ? "article" : "website"} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -58,44 +67,21 @@ const activeNav = sectionPath === "/blog" || sectionPath.startsWith("/blog/") ? 
     <meta name="twitter:description" content={description} />
     {imageUrl && <meta name="twitter:image" content={imageUrl} />}
   </head>
-  <body class:list={["site-root", "blog-surface", variant === "academic" ? "academic-content" : undefined]}>
+  <body class:list={["site-root", "blog-surface", home && "home-surface", reading && "reading-surface", variant === "academic" ? "academic-content" : undefined]}>
+    <a class="skip-link" href="#main-content">{variant === "academic" ? "Skip to content" : "跳至内容"}</a>
     <header class="site-header">
       <div class="site-header-inner">
-        <a class="brand" href="/">
+        <a class="brand" href={shelfHref} aria-label={homeLabel}>
+          <span class="press-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="brand-mark">TxTxx</span>
-          <span class="brand-title">Notes & research</span>
+          <span class="brand-title" lang={/[a-z]/i.test(brandCaption) ? "en" : "zh-CN"}>{brandCaption}</span>
         </a>
-        <div class="header-controls">
-          <nav class="nav" aria-label="Primary">
-            {
-              navItems.map((item) => (
-                <a class={activeNav === item.href ? "active" : ""} aria-current={activeNav === item.href ? "page" : undefined} href={item.href}>
-                  {item.label}
-                </a>
-              ))
-            }
-          </nav>
-          <div class="site-theme-control"><ThemeToggle /></div>
-        </div>
+        <div class="site-theme-control"><ThemeToggle /></div>
       </div>
     </header>
-    <main class="site-shell">
+    <main class="site-shell" id="main-content">
       <slot />
     </main>
-    <footer class="site-footer">
-      <div class="site-footer-inner">
-        <div>
-          <div>{siteMeta.title}</div>
-          <div class="muted">{siteMeta.tagline}</div>
-        </div>
-        <div class="site-footer-links">
-          <a href={`mailto:${siteMeta.email}`}>Email</a>
-          <a href={siteMeta.github}>GitHub</a>
-          {siteMeta.scholar && siteMeta.scholar !== "#" && <a href={siteMeta.scholar}>Scholar</a>}
-          {siteMeta.cv && siteMeta.cv !== "#" && <a href={siteMeta.cv}>CV</a>}
-        </div>
-      </div>
-    </footer>
-    <ReadingNavigation />
+    {section === "blog" && <ReadingNavigation />}
   </body>
 </html>

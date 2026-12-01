@@ -1,301 +1,37 @@
 ---
 import { getCollection } from "astro:content";
+import TapeShelf from "../components/TapeShelf.astro";
+import AuthorProfile from "../components/AuthorProfile.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import PostCard from "../components/PostCard.astro";
-import NowNote from "../components/NowNote.astro";
-
-const categoryLabels = {
-  "embodied-ai": "具身智能",
-  "tech-sharing": "技术分享",
-  journal: "保研日志"
-} as const;
-const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
-);
-
-const featuredBySlot = new Map<number, (typeof posts)[number]>();
-
-for (const slot of [1, 2] as const) {
-  const candidates = posts.filter((post) => post.data.featured_slot === slot);
-  if (candidates.length > 0) {
-    featuredBySlot.set(
-      slot,
-      candidates.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())[0]
-    );
-  }
-}
-
-const featuredPosts = [1, 2]
-  .map((slot) => featuredBySlot.get(slot))
-  .filter(Boolean) as (typeof posts);
-
-for (const post of posts) {
-  if (featuredPosts.length >= 2) break;
-  if (!featuredPosts.some((featuredPost) => featuredPost.id === post.id)) {
-    featuredPosts.push(post);
-  }
-}
-
-const archivePosts = posts.filter((post) => !featuredPosts.some((featuredPost) => featuredPost.id === post.id));
+import { getLibraryVolumes } from "../data/tapes";
+const volumes = getLibraryVolumes(await getCollection("blog", ({ data }) => !data.draft));
 ---
 
-<BaseLayout title="Blog | TxTxx" description="TxTxx 的博客：机器人学习、技术笔记与生活记录。" pathname="/">
-  <div class="home-intro">
-    <section class="blog-header">
-      <h1>Trying to be<br /><span>100% of CR7.</span></h1>
-      <p>机器人学习、技术笔记，以及球场和生活里的记录。</p>
-    </section>
-    <NowNote />
+<BaseLayout title="Field Editions · TxTxx 的私人书架" description="TxTxx 的研究档案。翻阅机器人学习实验、模型笔记、赛场手记与论文星图。" pathname="/">
+  <Fragment slot="before-paint"><script src="../lib/tape-shelf.ts"></script></Fragment>
+  <script slot="head" is:inline>
+    const bookmark = new URL(location.href);
+    if (bookmark.searchParams.has("category") || /^#post-[a-f0-9]+$/.test(bookmark.hash)) {
+      bookmark.pathname = "/blog/";
+      location.replace(bookmark.href);
+    }
+  </script>
+  <div class="collection">
+    <TapeShelf tapes={volumes}>
+      <h1 class="collection-title" slot="heading" lang="en">Field <em>Editions</em><i>.</i></h1>
+    </TapeShelf>
   </div>
 
-  <section class="featured-grid">
-    {featuredPosts.map((post) => <PostCard post={post} variant="featured" />)}
-  </section>
-
-  <section class="archive-section">
-    <div class="section-heading">
-      <div class="archive-heading-copy">
-        <h2>更多文章</h2>
-        <span class="muted archive-count" data-filter-count role="status" aria-live="polite" aria-atomic="true">
-          显示 {archivePosts.length} 篇
-        </span>
-      </div>
-      <div class="archive-filter-bar">
-        <div class="archive-filters" role="group" aria-label="筛选下方文章">
-          <button type="button" class="archive-filter active" data-filter="all">全部</button>
-          <button type="button" class="archive-filter" data-filter="embodied-ai">
-            <span>{categoryLabels["embodied-ai"]}</span>
-          </button>
-          <button type="button" class="archive-filter" data-filter="tech-sharing">
-            <span>{categoryLabels["tech-sharing"]}</span>
-          </button>
-          <button type="button" class="archive-filter" data-filter="journal">
-            <span>{categoryLabels.journal}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-    <div class="archive-empty muted" data-empty-state hidden>
-      这个分类下暂无公开文章。<button type="button" class="archive-filter" data-clear-filter>查看全部文章</button>
-    </div>
-    <div class="archive-grid" data-archive-grid>
-      {archivePosts.map((post) => <PostCard post={post} />)}
-    </div>
-  </section>
+  <div class="home-author"><AuthorProfile /></div>
 </BaseLayout>
 
-<script>
-  const defaultCategory = "all";
-  const filterButtons = Array.from(document.querySelectorAll(".archive-filter[data-filter]"));
-  const archiveGrid = document.querySelector("[data-archive-grid]");
-  const archiveCards = Array.from(archiveGrid?.querySelectorAll(".post-card") ?? []);
-  const emptyState = document.querySelector("[data-empty-state]");
-  const filterCount = document.querySelector("[data-filter-count]");
-  const clearFilter = document.querySelector("[data-clear-filter]");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const motions = new Set<Animation>();
-  const stopMotion = () => {
-    motions.forEach(animation => animation.cancel());
-    motions.clear();
-  };
-  reducedMotion.addEventListener("change", stopMotion);
-  window.addEventListener("pagehide", stopMotion);
-  window.addEventListener("resize", stopMotion);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) stopMotion(); });
-  let activeCategory: string | null = null;
-
-  const applyFilter = (category) => {
-    if (category === activeCategory) return;
-    const animate = activeCategory !== null && !reducedMotion.matches;
-    // Capture the current visual position before cancelling an interrupted move.
-    const before = new Map(animate ? archiveCards.filter(card => !card.hasAttribute("hidden"))
-      .map(card => [card, card.getBoundingClientRect()] as const) : []);
-    stopMotion();
-    activeCategory = category;
-    // Store the filter in this history entry so Back/Forward restores it too.
-    try {
-      const url = new URL(window.location.href);
-      if (category === "all") url.searchParams.delete("category");
-      else url.searchParams.set("category", category);
-      window.history.replaceState(window.history.state, "", url);
-    } catch {}
-    let visibleCount = 0;
-
-    archiveCards.forEach((card) => {
-      const matches = category === "all" || card.dataset.category === category;
-      card.toggleAttribute("hidden", !matches);
-      if (matches) visibleCount += 1;
-    });
-
-    filterButtons.forEach((button) => {
-      const isActive = button.dataset.filter === category;
-      button.classList.toggle("active", isActive);
-      button.setAttribute("aria-pressed", String(isActive));
-    });
-
-    if (filterCount) filterCount.textContent = `显示 ${visibleCount} 篇`;
-    if (emptyState && archiveGrid) {
-      emptyState.toggleAttribute("hidden", visibleCount !== 0);
-      archiveGrid.toggleAttribute("hidden", visibleCount === 0);
-    }
-    if (animate) {
-      // Read every destination together, then animate without changing layout.
-      const destinations = archiveCards.filter(card => !card.hasAttribute("hidden"))
-        .map(card => ({ card, rect: card.getBoundingClientRect() }));
-      destinations.forEach(({ card, rect }) => {
-        if (rect.bottom < 0 || rect.top > window.innerHeight || !card.animate) return;
-        const origin = before.get(card);
-        // Offscreen cards enter quietly instead of travelling an entire page.
-        const previous = origin && origin.bottom > 0 && origin.top < window.innerHeight ? origin : undefined;
-        const x = previous ? previous.left - rect.left : 0;
-        const y = previous ? previous.top - rect.top : 0;
-        if (previous && Math.abs(x) + Math.abs(y) < 1) return;
-        const animation = card.animate([
-          { transform: `translate(${x}px, ${y}px)`, opacity: previous ? 1 : 0.45 },
-          { transform: "translate(0, 0)", opacity: 1 }
-        ], { duration: previous ? 260 : 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
-        motions.add(animation);
-        animation.onfinish = () => motions.delete(animation);
-      });
-    }
-  };
-
-  filterButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      const category = button.dataset.filter ?? defaultCategory;
-      applyFilter(category);
-    });
-  });
-
-  let initialCategory = defaultCategory;
-  try {
-    const requested = new URL(window.location.href).searchParams.get("category");
-    if (filterButtons.some(button => button.dataset.filter === requested)) initialCategory = requested;
-  } catch {}
-  applyFilter(initialCategory);
-  document.dispatchEvent?.(new CustomEvent("txtxx:archive-ready"));
-  clearFilter?.addEventListener("click", () => {
-    applyFilter(defaultCategory);
-    document.querySelector<HTMLButtonElement>('[data-filter="all"]')?.focus();
-  });
-</script>
-
 <style>
-  .home-intro {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 3rem;
-    padding: 0.5rem 0 3.25rem;
-  }
-
-  .blog-header { min-width: 0; }
-
-  .blog-header h1 {
-    margin: 0.85rem 0 1.25rem;
-    font-family: var(--serif);
-    font-size: clamp(2.65rem, 5.6vw, 4.6rem);
-    font-weight: 500;
-    letter-spacing: -0.045em;
-    line-height: 1.06;
-  }
-
-  .blog-header h1 span { color: var(--accent); font-style: italic; }
-
-  .blog-header p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.85;
-  }
-
-  .featured-grid,
-  .archive-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
-  }
-
-  .archive-section { margin-top: 4rem; }
-
-  .section-heading {
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 1.5rem;
-  }
-
-  .section-heading h2 {
-    font-size: clamp(1.65rem, 3vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.035em;
-  }
-
-  .archive-heading-copy {
-    display: flex;
-    align-items: baseline;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-
-  .archive-count { font-size: 0.8125rem; }
-  .archive-filter-bar { min-width: 0; }
-
-  .archive-filters {
-    display: flex;
-    gap: 0.25rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .archive-filter {
-    min-height: 2.75rem;
-    border: 0;
-    border-radius: 0.5rem;
-    padding: 0.65rem 0.8rem;
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    cursor: pointer;
-    transition: color 160ms ease, background-color 160ms ease;
-  }
-
-  .archive-filter:hover { color: var(--text); background: var(--surface-subtle); }
-  .archive-filter.active { color: var(--accent); background: var(--accent-soft); }
-
-  .archive-empty {
-    padding: 1.5rem 0;
-    font-size: 0.9375rem;
-    line-height: 1.85;
-  }
-
-  .archive-grid { gap: 1.5rem; }
-  .archive-grid[hidden], .archive-empty[hidden] { display: none; }
-
-  @media (max-width: 900px) {
-    .archive-grid { gap: 1rem; }
-    .section-heading { align-items: flex-start; flex-direction: column; gap: 0.85rem; }
-    .archive-filters { justify-content: flex-start; }
-    .archive-filter:first-child { margin-left: -0.8rem; }
-  }
-
-  @media (max-width: 820px) {
-    .home-intro { flex-wrap: wrap; gap: 1.75rem; padding-bottom: 2.25rem; }
-  }
-
-  @media (max-width: 540px) {
-    .archive-grid { grid-template-columns: 1fr; }
-  }
-
-  @media (max-width: 600px) {
-    .featured-grid { grid-template-columns: 1fr; gap: 1.25rem; }
-    .archive-section { margin-top: 2.75rem; }
-    .archive-filter { padding-inline: 0.7rem; }
-    .archive-filter:first-child { margin-left: -0.7rem; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .archive-filter { transition: none; }
+  .collection { margin-inline:auto; }
+  .collection-title { margin:0; font:500 clamp(3.8rem,7.8vw,7.9rem)/.93 "Baskerville","Iowan Old Style",var(--serif); letter-spacing:-.081em; }
+  .collection-title em { font-weight:400; }
+  .collection-title i { font-style:normal; color:var(--seal); }
+  .home-author { margin-top:clamp(2.5rem,5vw,5rem); }
+  @media(max-width:760px) {
+    .collection { margin-inline:calc(-1 * var(--page-gutter)); }
   }
 </style>

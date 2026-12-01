@@ -1,5 +1,8 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import BookJacket from "./BookJacket.astro";
+import { getPostVolume } from "../data/tapes";
+import { blogCategoryLabels } from "../lib/blog-categories";
 import { optimizedImage } from "../lib/optimized-image.mjs";
 
 interface Props {
@@ -8,166 +11,118 @@ interface Props {
 }
 
 const { post, variant = "default" } = Astro.props;
-const formattedDate = post.data.date.toLocaleDateString("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric"
-});
+const volume = getPostVolume(post);
+const isoDate = post.data.date.toISOString().slice(0, 10);
+const featured = variant === "featured";
 const hasImage = Boolean(post.data.cover_image);
 const cover = await optimizedImage(post.data.cover_image);
 const transitionName = `post-${Buffer.from(post.id).toString("hex")}`;
 const category = post.data.category ?? (post.id.startsWith("journal/") ? "journal" : "tech-sharing");
 ---
 
-<article
-  id={transitionName}
-  class:list={[
-    "post-card",
-    variant === "featured" ? "featured" : undefined,
-    hasImage ? "with-image" : "text-only",
-    post.data.cover_fit === "cover" ? "cover-image" : undefined,
-    category === "journal" && variant !== "featured" ? "journal-card" : undefined
-  ]}
-  data-category={category}
-  data-cover-fit={post.data.cover_fit ?? "contain"}
->
-  <a href={`/blog/${post.id}/`} class="post-card-link">
-    {
-      hasImage && (
-        <div class="post-card-media">
-          <div class="post-card-media-frame" data-post-cover style={`--post-transition: ${transitionName}`}>
-            <img
-              src={post.data.cover_image}
-              srcset={cover?.srcset}
-              sizes="(max-width: 600px) calc(100vw - 56px), (max-width: 1160px) calc((100vw - 96px) / 2), 520px"
-              alt={post.data.cover_alt ?? post.data.title}
-              loading={variant === "featured" ? "eager" : "lazy"}
-              decoding="async"
-            />
-          </div>
-        </div>
-      )
-    }
-    <div class="post-card-copy">
-      <div class="post-card-meta">
-        <time datetime={post.data.date.toISOString().slice(0, 10)}>{formattedDate}</time>
-        {variant === "featured" && <span>{post.data.tags.join(" / ")}</span>}
+<article id={transitionName}
+  class:list={["post-card", { featured, "with-image": hasImage, "text-only": !hasImage, "cover-image": post.data.cover_fit === "cover" }]}
+  data-category={category} data-cover-fit={post.data.cover_fit ?? "contain"}
+  style={`--stock:${volume.stock};--ink:${volume.ink}`}>
+  <a href={volume.href} class="post-card-link" aria-labelledby={`${transitionName}-title`}>
+    {(featured || !hasImage) && <div class="book-stage" aria-hidden="true">
+      <div class="bound-book"><BookJacket volume={volume} /></div>
+    </div>}
+    <span class="book-locator" aria-hidden="true">{volume.folio}</span>
+    {!featured && hasImage && <div class="post-card-media">
+      <div class="post-card-media-frame" data-post-cover style={`--post-transition: ${transitionName}`}>
+        <img src={post.data.cover_image} srcset={cover?.srcset}
+          sizes="(max-width: 650px) calc(100vw - 64px), (min-width: 1160px) 374px, 44vw"
+          alt={post.data.cover_alt ?? post.data.title} loading="lazy" decoding="async" />
       </div>
-      <h3>{post.data.title}</h3>
+    </div>}
+    <div class="post-card-copy">
+      <div class="post-card-meta"><span class="category">{blogCategoryLabels[category]}</span><time datetime={isoDate}>{isoDate}</time></div>
+      <h3 id={`${transitionName}-title`}>{post.data.title}</h3>
       <p>{post.data.summary}</p>
+      {featured && post.data.tags.length > 0 && <span class="post-tags">{post.data.tags.join(" / ")}</span>}
     </div>
+    <span class="read-mark" aria-hidden="true">↗</span>
   </a>
+  {featured && hasImage && <details class="source-plate">
+    <summary>原文图版</summary>
+    <div class="post-card-media">
+      <div class="post-card-media-frame" data-post-cover style={`--post-transition: ${transitionName}`}>
+        <img src={post.data.cover_image} srcset={cover?.srcset}
+          sizes="(max-width: 650px) calc(100vw - 64px), (max-width: 1160px) 42vw, 560px"
+          alt={post.data.cover_alt ?? post.data.title} loading="eager" decoding="async" />
+      </div>
+    </div>
+  </details>}
 </article>
 
 <style>
-  .post-card {
-    min-width: 0;
-    border: 1px solid var(--line);
-    border-radius: 1rem;
-    background: var(--bg-elevated);
-    transition: border-color 180ms ease;
-  }
-
+  .post-card { min-width: 0; border-bottom: 1px solid var(--line); }
   .post-card[hidden] { display: none; }
-  .post-card:hover, .post-card:focus-within { border-color: var(--accent-line); }
-
   .post-card-link {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    height: 100%;
-    border-radius: inherit;
+    position: relative; display: grid; grid-template-columns: 3.8rem minmax(0,1fr) 1.75rem;
+    align-items: start; gap: clamp(1rem,2.6vw,2.3rem); padding: 1.35rem 0;
+    text-decoration: none; color: var(--text);
   }
-
-  .post-card-copy {
-    flex: 1;
-    min-width: 0;
-    padding: 1.25rem 1.4rem 1.5rem;
+  .post-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .post-card-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem .85rem; margin-bottom:.42rem; font: 500 .78rem/1.5 var(--mono); color:var(--muted); }
+  .category { color:var(--accent); font-family:var(--sans); font-weight:650; }
+  time { font-variant-numeric:tabular-nums; }
+  .book-locator {
+    display: grid; place-items: center; min-width:0; min-height:2.5rem; padding:.3rem .35rem .3rem .5rem; margin-top:.17rem;
+    color:var(--ink); background:linear-gradient(90deg,#0002,#fff2 7%,transparent 8%),var(--stock);
+    border-left:3px solid color-mix(in srgb,var(--stock),#111 28%);
+    font: italic 600 clamp(1.3rem,2.2vw,1.75rem)/1 var(--serif); overflow-wrap:anywhere;
   }
-
-  .post-card-link:hover h3,
-  .post-card-link:focus-visible h3 { color: var(--accent); }
-
-  .post-card-media {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-    padding: 0.75rem 0.75rem 0;
-  }
-
-  .post-card-media-frame {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 2 / 1;
-    border-radius: 0.65rem;
-    overflow: hidden;
-    background: var(--surface-subtle);
-  }
-
-  .post-card-media img {
-    /* Keep intrinsic image dimensions out of the card's layout calculation. */
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center;
-  }
-
+  .post-card-copy { min-width:0; }
+  h3 { margin:0; color:inherit; font: 600 clamp(1.35rem,2.25vw,2rem)/1.35 var(--serif); letter-spacing:-.032em; overflow-wrap:anywhere; }
+  .post-card-copy p { max-width:72ch; margin:.48rem 0 0; color:var(--muted); font:400 .98rem/1.7 var(--sans); overflow-wrap:anywhere; }
+  .read-mark { align-self:center; justify-self:end; font-size:1.24rem; color:var(--muted); }
+  .post-card-link:is(:hover,:focus-visible) h3, .post-card-link:is(:hover,:focus-visible) .read-mark { color:var(--accent); }
+  .post-tags { display:block; margin-top:.85rem; color:var(--muted); font:.73rem/1.7 var(--mono); overflow-wrap:anywhere; }
+  .book-stage { display:none; }
+  .post-card-media { display:none; padding:.45rem; border:1px solid var(--line); background:var(--bg-elevated); }
+  .post-card-media-frame { position:relative; width:100%; aspect-ratio: 2 / 1; overflow:hidden; background:var(--surface-subtle); }
+  .post-card-media img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .post-card.cover-image .post-card-media img { object-fit: cover; }
-
-  /* Only photographic covers may crop; diagrams retain their complete frame. */
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .post-card.cover-image .post-card-media img { transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
-    .post-card.cover-image .post-card-link:hover img,
-    .post-card.cover-image .post-card-link:focus-visible img { transform: scale(1.025); }
-  }
-
-  .post-card-meta {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 0.8rem;
-    row-gap: 0.25rem;
-    margin-bottom: 0.65rem;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    line-height: 1.6;
-  }
-
-  .post-card-meta time { font-variant-numeric: tabular-nums; }
-
-  h3 {
-    margin: 0 0 0.55rem;
-    font-family: var(--serif);
-    font-size: clamp(1.25rem, 2vw, 1.5rem);
-    font-weight: 600;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    transition: color 180ms ease;
-  }
-
-  p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.8;
-    overflow-wrap: anywhere;
-  }
-
   .featured .post-card-media-frame { aspect-ratio: 16 / 9; }
-  .featured .post-card-copy { padding: 1.4rem 1.5rem 1.6rem; }
-  .featured .post-card-meta { margin-bottom: 0.85rem; font-size: 0.8125rem; }
-  .featured h3 { font-size: clamp(1.4rem, 2.3vw, 1.8rem); line-height: 1.4; margin-bottom: 0.75rem; }
-  .featured.text-only .post-card-copy { padding-top: 2rem; }
-
-  @media (max-width: 600px) {
-    .post-card-copy { padding: 1.1rem 1.25rem 1.35rem; }
-    .post-card-meta { font-size: 0.75rem; column-gap: 0.6rem; }
-    h3 { font-size: 1.25rem; }
-    .featured .post-card-copy { padding: 1.15rem 1.25rem 1.35rem; }
+  .featured { border:0; }
+  .featured .post-card-link { grid-template-columns:minmax(8rem,.75fr) minmax(0,1fr); align-items:center; padding:0; gap:clamp(1rem,2vw,1.8rem); }
+  .featured .book-stage {
+    display:grid; place-items:center; min-width:0; padding:clamp(1.1rem,2.25vw,2rem) .8rem;
+    perspective:800px;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .post-card, h3 { transition: none; }
+  .bound-book {
+    width:min(100%,12.4rem); aspect-ratio: .69; transform:rotate(-4deg) rotateY(-8deg);
+    transform-origin:50% 85%; box-shadow:1px 1px 0 #382f27,3px 2px 0 #d4ceba,4px 3px 0 #5c5346,2px 4px 5px #21180e36,9px 15px 18px -6px #271c1247;
+  }
+  :global(html[data-theme="dark"]) .bound-book {box-shadow:1px 1px 0 #16130e,3px 2px 0 #817663,4px 3px 0 #433b31,3px 6px 8px #0008,9px 16px 20px -5px #0009;}
+  .featured:nth-child(even) .bound-book { transform:rotate(3deg) rotateY(-8deg); }
+  .featured .book-locator,.featured .read-mark { display:none; }
+  .featured h3 { font:650 clamp(1.5rem,2.2vw,2.05rem)/1.28 var(--serif); }
+  .source-plate { margin-top:.8rem; border-block:1px solid var(--line); }
+  .source-plate summary { display:flex; align-items:center; justify-content:space-between; min-height:2.75rem; color:var(--muted); font:600 .8rem var(--sans); cursor:pointer; list-style:none; }
+  .source-plate summary::-webkit-details-marker { display:none; }
+  .source-plate summary::after { content:"＋"; color:var(--accent); font:1.04rem var(--mono); }
+  .source-plate[open] summary::after { content:"−"; }
+  .source-plate summary:is(:hover,:focus-visible) { color:var(--accent); }
+  .source-plate .post-card-media { display:block; margin-bottom:.7rem; }
+  :global(.library:has(#plates-mode:checked)) .post-card:not(.featured) .post-card-link { grid-template-columns:1fr; gap:.65rem; padding:.65rem 0 1.2rem; }
+  :global(.library:has(#plates-mode:checked)) .post-card:not(.featured) .post-card-media { display:block; }
+  :global(.library:has(#plates-mode:checked)) .post-card:not(.featured) :is(.read-mark,.book-locator) { display:none; }
+  :global(.library:has(#plates-mode:checked)) .text-only:not(.featured) .book-stage { display:grid; place-items:center; aspect-ratio:2; padding:1rem; }
+  :global(.library:has(#plates-mode:checked)) .text-only:not(.featured) .bound-book { height:100%; max-height:8rem; width:auto; }
+  @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+    .bound-book { transition:transform .42s cubic-bezier(.18,.72,.24,1),box-shadow .42s; }
+    .featured .post-card-link:is(:hover,:focus-visible) .bound-book {transform:translateY(-5px) rotate(0) rotateY(-3deg);box-shadow:1px 1px 0 #382f27,3px 2px 0 #d4ceba,5px 3px 0 #5c5346,8px 15px 18px #17110936;}
+    .read-mark { transition:transform .2s ease; }
+    .post-card-link:is(:hover,:focus-visible) .read-mark { transform:translate(3px,-3px); }
+  }
+  @media (max-width:650px){
+    .post-card-link { grid-template-columns:2.4rem minmax(0,1fr); gap:.72rem; padding-block:1.1rem; }
+    .book-locator { min-height:2rem; font-size:1.2rem; }.read-mark {display:none;}
+    .featured .post-card-link { grid-template-columns:minmax(6.8rem,.68fr) minmax(0,1fr); gap:1rem; }
+    .featured .book-stage { padding:1rem .85rem; }.featured h3{font-size:clamp(1.13rem,4.6vw,1.45rem);}
+    .featured .post-card-copy p { font-size:.9rem; line-height:1.6; }.post-tags{display:none;}
   }
 </style>

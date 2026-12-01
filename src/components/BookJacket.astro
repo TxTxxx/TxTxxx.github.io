@@ -1,0 +1,88 @@
+---
+import type { Volume } from "../data/tapes";
+import TapeArtwork from "./TapeArtwork.astro";
+interface Props { volume: Volume }
+const { volume } = Astro.props;
+const specialCovers = {
+  series: { format: "专题丛书", title: ["OpenVLA"], imprint: "RESEARCH SERIES", device: "实验与源码" },
+  atlas: { format: "星图图匣", title: ["Atlas"], imprint: "RESEARCH ATLAS", device: "主题与论文" },
+  radar: { format: "期刊合订本", title: ["Paper", "Radar"], imprint: "PAPER RADAR", device: "按期阅览" },
+  catalog: { format: "检索目录", title: ["Index"], imprint: "CATALOGUE", device: "查阅全部文章" }
+} as const;
+const special = volume.kind === "article" ? null : specialCovers[volume.kind];
+---
+<span class="jacket" data-jacket-id={volume.slug} data-kind={volume.kind} data-folio-size={volume.folio.length > 4 ? "long" : undefined} aria-hidden="true"
+  style={`--stock:${volume.stock};--ink:${volume.ink}`} data-length={volume.cover.length > 14 ? "extended" : volume.cover.length >= 6 ? "long" : "short"}>
+  {special ? (
+    <span class="special-cover">
+      <span class="format-line"><span>{special.imprint}</span><b>№ {volume.folio}</b></span>
+      <span class="special-title">{special.title.map(word => <span>{word}</span>)}</span>
+      <span class="special-art"><TapeArtwork slug={volume.slug} volume={volume}/></span>
+      <span class="format-seal">{special.format}</span>
+      <span class="special-foot"><em>TxTxx</em><span>{special.device}</span></span>
+    </span>
+  ) : (
+  <span class="jacket-inside">
+    <span class="jacket-imprint"><b>TxTxx</b><span>FIELD EDITIONS</span></span>
+    <span class="jacket-name">{volume.cover}</span>
+    <span class="jacket-series">{volume.label.split(" / ")[0]}</span>
+    <span class="jacket-plate"><TapeArtwork slug={volume.slug} volume={volume}/></span>
+    <span class="jacket-foot"><span>{volume.label.split(" / ").at(-1)}</span><b>№ {volume.folio}</b></span>
+  </span>
+  )}
+</span>
+<style>
+  .jacket { display:block; position:relative; width:100%; height:100%; overflow:hidden; container-type:size; color:var(--ink); background:var(--stock); text-align:left; }
+  .jacket::after { content:""; pointer-events:none; position:absolute; inset:0; background:repeating-linear-gradient(0deg,transparent 0 2px,#251b0f0b 2px 3px),repeating-linear-gradient(90deg,transparent 0 3px,#fff9e809 3px 4px); }
+  .jacket-inside { position:absolute; inset:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; padding:6.4cqw 6.5cqw 5.5cqw 8.6cqw; border:1px solid color-mix(in srgb,var(--ink) 25%,transparent); background:linear-gradient(90deg,#15100a4a,transparent 1.4%,#fff9dc28 2.4%,transparent 3.1%,#0002 4.6%,transparent 5.6%); }
+  .jacket-imprint,.jacket-foot { display:flex; align-items:baseline; justify-content:space-between; gap:3cqw; font:600 3.4cqw/1.3 var(--mono); letter-spacing:.08em; }
+  .jacket-imprint { border-bottom:1px solid currentColor; padding-bottom:2.7cqw; }
+  .jacket-imprint b { font:italic 750 5.5cqw/1 var(--serif); letter-spacing:-.07em; }
+  .jacket-name { display:block; margin:4.4cqw -.05em .8cqw; font:500 min(22cqw,18cqh)/.92 "Iowan Old Style", "Baskerville", var(--serif); letter-spacing:-.085em; overflow-wrap:anywhere; }
+  [data-length="long"] .jacket-name { font-size:min(16.6cqw,15cqh); }
+  [data-jacket-id="reproduction"] .jacket-name, [data-jacket-id="steering"] .jacket-name, [data-jacket-id="network"] .jacket-name { font-size:min(16.1cqw,15cqh); }
+  .jacket-series { font:600 3.1cqw/1.15 var(--mono); letter-spacing:.13em; }
+  .jacket-plate { display:grid; place-items:center; overflow:hidden; min-height:0; margin:3cqw 0; }
+  [data-jacket-id="wbcd"] .jacket-plate { margin-block:4.2cqw; border:1px solid currentColor; }
+  .jacket-foot { border-top:1px solid currentColor; align-items:center; padding-top:2.2cqw; }
+  .jacket-foot > span { font-size:2.75cqw; }
+  .jacket-foot b { white-space:nowrap; font:italic 550 5.4cqw/1 var(--serif); letter-spacing:-.025em; }
+  [data-length="extended"] .jacket-name { font-size:min(10.3cqw,9.2cqh); line-height:1.08; letter-spacing:-.035em; }
+  .jacket-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+  [data-folio-size="long"] .jacket-foot b { font:600 3.6cqw var(--mono); }
+  [data-folio-size="long"] .jacket-plate { margin-block:2.2cqw; }
+  .special-cover { position:absolute; inset:0; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto auto; min-width:0; padding:6.3cqw 6.3cqw 5.4cqw 8.5cqw; background:linear-gradient(90deg,#13100b45,transparent 1.9%,#fff4 2.2%,transparent 3.5%,#0002 4.8%,transparent 6%); }
+  .format-line,.special-foot { display:flex; justify-content:space-between; align-items:baseline; gap:2cqw; font:650 3.4cqw/1.25 var(--mono); letter-spacing:.05em; }
+  .format-line b{white-space:nowrap;}
+  .special-title { margin-block:5.2cqw 1cqw; display:block; font:500 20cqw/.91 var(--serif); letter-spacing:-.07em; }
+  .special-title > span { display:block; }
+  .special-art { display:grid; place-items:center; min-height:0; overflow:hidden; }
+  .format-seal { display:block; margin:1.6cqw 0; font:600 5.5cqw/1.25 var(--serif); letter-spacing:.14em; }
+  .special-foot { align-items:end; padding-top:2cqw; border-top:1px solid currentColor; }
+  .special-foot em { font:italic 650 6cqw/1 var(--serif); }
+  .special-foot > span { font:600 3.5cqw/1.25 var(--sans); }
+  /* A slipcase holds the collected experiments behind a ruled blueprint. */
+  [data-kind="series"] .special-cover { padding-right:10cqw; border-right:3.5cqw double var(--ink); }
+  [data-kind="series"] .format-line { border-bottom:1px solid currentColor; padding-bottom:2cqw; }
+  [data-kind="series"] .special-title { font:600 15cqw/1.05 var(--sans); letter-spacing:-.065em; }
+  [data-kind="series"] .special-art { border-block:1px solid color-mix(in srgb,currentColor 60%,transparent); margin-block:3cqw; background-image:linear-gradient(90deg,#fff1 1px,transparent 1px),linear-gradient(#fff1 1px,transparent 1px); background-size:6cqw 6cqw; }
+  [data-kind="series"] .format-seal { justify-self:start; margin:0 0 2cqw; }
+  /* Gold tooling encloses a celestial chart, including the corners of the case. */
+  [data-kind="atlas"] .special-cover { inset:4.5cqw 4.5cqw 4.5cqw 6.5cqw; padding:3.1cqw; border:1px solid var(--ink); outline:1px solid color-mix(in srgb,currentColor 50%,transparent); outline-offset:1.5cqw; background:none; }
+  [data-kind="atlas"] .format-line { font-size:2.85cqw; letter-spacing:.09em; }
+  [data-kind="atlas"] .special-title { font:italic 500 23cqw/.93 var(--serif); text-align:center; margin:4.3cqw 0 0; }
+  [data-kind="atlas"] .format-seal { text-align:center; font-size:4.8cqw; letter-spacing:.22em; margin:0 0 2.2cqw; }
+  /* The periodical masthead and the solid lower band read from a distance. */
+  [data-kind="radar"] .special-cover { padding:5.8cqw 4.7cqw 0 8.2cqw; border-left:2.3cqw solid var(--ink); }
+  [data-kind="radar"] .format-line { border-bottom:.7cqw solid currentColor; padding-bottom:1.7cqw; }
+  [data-kind="radar"] .special-title { margin:3cqw 0 0; font:750 min(22cqw,15.4cqh)/.82 var(--sans); letter-spacing:-.1em; }
+  [data-kind="radar"] .special-title > span:last-child{padding-left:9cqw;}
+  [data-kind="radar"] .special-art{margin:2cqw 0 1cqw;}
+  [data-kind="radar"] .format-seal{margin:0;font-size:4.4cqw;}
+  [data-kind="radar"] .special-foot{background:var(--ink);color:var(--stock);margin:2cqw -4.7cqw 0 -8.2cqw;padding:1.8cqw 5cqw 2.3cqw 8.2cqw;}
+  /* A thumb-cut subject index has its own tab edge and a typographic masthead. */
+  [data-kind="catalog"] .special-cover{border-right:3.5cqw solid var(--ink);padding-right:9cqw;}
+  [data-kind="catalog"] .special-cover::after{content:"";position:absolute;inset:15% -3.5cqw 12% auto;width:3.5cqw;background:repeating-linear-gradient(to bottom,transparent 0 12%,var(--stock) 12% 17%);}
+  [data-kind="catalog"] .special-title{font:italic 600 25cqw/.9 var(--serif);margin:2.5cqw 0 0;}
+  [data-kind="catalog"] .format-seal{border-top:1px solid currentColor;padding-top:2.1cqw;margin-top:0;}
+</style>

@@ -12,13 +12,38 @@ const files = directory => readdirSync(directory, { withFileTypes: true }).flatM
 });
 const compact = html => html.replace(/>\s+</g, "><").trim();
 const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const home = read("dist/index.html");
-const cards = [...home.matchAll(/<article\b[^>]*class="post-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)].map(match => match[0]);
+// Every physical sleeve must lead somewhere even with JavaScript disabled.
+const shelf = read("dist/index.html");
+const shelfHead = shelf.split("</head>", 1)[0];
+const shelfModule = shelfHead.match(/<script\b[^>]*>/g)?.find(tag => tag.includes('blocking="render"') && tag.includes('type="module"'));
+const shelfAsset = shelfModule?.match(/\bsrc="([^"]+)"/)?.[1];
+assert.ok(shelfAsset && existsSync(new URL(`dist${shelfAsset}`, root)), "The first-paint shelf module must be present in the published build");
+const tapeLinks = [...shelf.matchAll(/<a class="tape"[^>]+>/g)].map(([tag]) => ({
+  slug: tag.match(/data-tape-link="([^"]+)"/)[1], href: tag.match(/href="([^"]+)"/)[1]
+}));
+for (const href of ["/atlas/", "/papers/", "/series/openvla/", "/blog/"]) {
+  assert.ok(tapeLinks.some(book => book.href === href), `Missing shelf destination: ${href}`);
+}
+const header = html => html.match(/<header class="site-header"[^>]*>([\s\S]*?)<\/header>/)[1];
+assert.equal([...header(shelf).matchAll(/<a\s/g)].length, 1, "Home header only links to the bookshelf");
+assert.equal(new Set(tapeLinks.map(tape => tape.slug)).size, tapeLinks.length);
+for (const { slug, href } of tapeLinks) {
+  assert.ok(shelf.includes(`data-tape-cover="${slug}"`));
+  assert.ok(existsSync(new URL(`dist${href}index.html`, root)), `Broken tape: ${slug}`);
+  const destination = read(`dist${href}index.html`);
+  if (destination.includes(`data-motion-book="${slug}"`)) {
+    assert.match(destination.split("</head>", 1)[0], /<link\b[^>]*rel="expect"[^>]*href="#edition-cover"/);
+    assert.ok(destination.includes('id="edition-cover"'), `Missing first-paint cover: ${slug}`);
+  }
+}
+const library = read("dist/blog/index.html");
+const cards = [...library.matchAll(/<article\b[^>]*class="post-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)].map(match => match[0]);
 const published = files(new URL("src/content/blog/", root)).map(file => ({
   file,
   ...parseFrontmatter(readFileSync(file, "utf8"))
 })).filter(post => !post.frontmatter.draft);
-assert.equal(cards.length, published.length, "Every published article must appear once on the homepage");
+assert.equal(tapeLinks.filter(book => book.href !== "/blog/" && book.href.startsWith("/blog/")).length, published.length, "Every published article must have its own physical volume");
+assert.equal(cards.length, published.length, "Every published article must appear once in the article library");
 assert.equal(cards.filter(card => /class="[^"]*\bfeatured\b/.test(card)).length, Math.min(2, published.length));
 assert.equal(new Set(cards.map(card => card.match(/href="([^"]+)"/)[1])).size, cards.length);
 
@@ -34,6 +59,11 @@ for (const post of published) {
   const date = new Date(post.frontmatter.date).toISOString().slice(0, 10);
   assert.ok(card.includes(`<time datetime="${date}"`));
   const html = read(`dist${href}index.html`);
+  const binding = tapeLinks.find(book => book.href === href);
+  assert.ok(binding, `Missing book on the home shelf: ${id}`);
+  assert.ok(html.includes(`data-motion-book="${binding.slug}"`), `Reader transition must include the whole binding: ${id}`);
+  assert.ok(html.includes(`data-jacket-id="${binding.slug}"`), `Article must display the jacket seen on the shelf: ${id}`);
+  assert.ok(html.includes(`href="/?tape=${binding.slug}"`), `Reading page must return to its book: ${id}`);
   const masthead = html.match(/<header class="post-header"[^>]*>([\s\S]*?)<\/header>/)[1];
   assert.ok(masthead.includes(`<time datetime="${date}"`));
   assert.ok(masthead.includes(escape(post.frontmatter.title)));
@@ -48,12 +78,12 @@ for (const post of published) {
   const body = html.slice(start.index + start[0].length, html.lastIndexOf("</article>")).trim().replace(/<\/div>$/, "").trim();
   const expected = (await processor.render(post.content, { fileURL: post.file, frontmatter: post.frontmatter })).code;
   assert.equal(compact(body), compact(expected), `Layout must not change handwritten Markdown: ${id}`);
-  const nav = html.match(/<nav class="nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.ok(/<a[^>]*aria-current="page"[^>]*href="\/"[^>]*>\s*Blog\s*<\/a>/.test(nav));
+  assert.ok(header(html).includes(`href="/?tape=${binding.slug}"`), "Reader brand must return to the current book");
+  assert.equal([...header(html).matchAll(/<a\s/g)].length, 1, "Use volumes for navigation");
 }
 
 // Execute the built filter script against a small DOM-shaped fixture, without browser QA.
-const filterScript = [...home.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).find(code => code.includes("archive-filter"));
+const filterScript = [...library.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).find(code => code.includes("archive-filter"));
 assert.ok(filterScript, "Missing built archive filter script");
 const element = dataset => {
   const attributes = new Map();
@@ -70,7 +100,7 @@ const element = dataset => {
   };
 };
 const archiveCards = cards.filter(card => !/class="[^"]*\bfeatured\b/.test(card)).map(card => element({ category: card.match(/data-category="([^"]+)"/)[1] }));
-const filters = [...home.matchAll(/<button[^>]*data-filter="([^"]+)"/g)].map(match => element({ filter: match[1] }));
+const filters = [...library.matchAll(/<button[^>]*data-filter="([^"]+)"/g)].map(match => element({ filter: match[1] }));
 const grid = element({});
 grid.querySelectorAll = () => archiveCards;
 const empty = element({});
@@ -141,7 +171,7 @@ assert.equal(animations.length, animationCount, "Reduced motion must not create 
 
 // Keep CSS display rules from overriding the native hidden attribute.
 const cardSource = read("src/components/PostCard.astro");
-const indexSource = read("src/pages/index.astro");
+const indexSource = read("src/pages/blog/index.astro");
 // A percentage-height frame in an auto-sized flex item lets source image dimensions
 // change card geometry. Reserve the frame first, then crop a positioned image inside it.
 const frameCSS = cardSource.match(/\.post-card-media-frame\s*\{([^}]+)\}/)[1];
@@ -163,4 +193,4 @@ for (const card of cards) {
 assert.match(cardSource, /\.post-card\[hidden\]\s*\{\s*display:\s*none/);
 assert.match(indexSource, /\.archive-grid\[hidden\],\s*\.archive-empty\[hidden\]\s*\{\s*display:\s*none/);
 assert.ok(!read("src/pages/blog/[...slug].astro").includes("1.25fr) 26rem"), "Fixed cover column must not squeeze article titles");
-console.log(`Verified ${published.length} article cards, unchanged rendered bodies, cover/no-cover mastheads, Blog navigation and built category filters including empty/reset states.`);
+console.log(`Verified ${published.length} article cards, unchanged rendered bodies, cover/no-cover mastheads, bookshelf navigation and built category filters including empty/reset states.`);

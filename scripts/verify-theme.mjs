@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { Color } from "three";
+import { clusters } from "../src/lib/atlas-topics.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = path => readFileSync(`${root}${path}`, "utf8");
@@ -63,13 +64,20 @@ function page({ dark = false, storage = new Map(), blocked = false } = {}) {
   };
 }
 
+const themeCSS = read("src/styles/theme.css");
+const palettes = [...themeCSS.matchAll(/:root(?:\[data-theme="dark"\])?\s*\{\s*color-scheme:\s*(?:light|dark);([^}]+)\}/g)]
+  .map(match => new Map([...match[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(item => [item[1], item[2]])));
+assert.equal(palettes.length, 2);
+assert.deepEqual([...palettes[0].keys()], [...palettes[1].keys()], "Both themes define the same tokens");
+
 const storage = new Map();
 const first = page({ storage });
 assert.equal(first.theme, "light");
+assert.equal(first.meta, palettes[0].get("--bg"));
 assert.equal(first.label, "切换至深色模式");
 first.system(true);
 assert.equal(first.theme, "dark");
-assert.equal(first.meta, "#171b20");
+assert.equal(first.meta, palettes[1].get("--bg"));
 assert.equal(first.label, "切换至浅色模式");
 first.clickOutside();
 assert.equal(first.theme, "dark");
@@ -95,12 +103,6 @@ unavailable.click();
 assert.equal(unavailable.theme, "light", "Storage restrictions must not break switching");
 assert.deepEqual(unavailable.changes, ["dark", "light"]);
 
-const themeCSS = read("src/styles/theme.css");
-const palettes = [...themeCSS.matchAll(/:root(?:\[data-theme="dark"\])?\s*\{([^}]+)\}/g)]
-  .map(match => new Map([...match[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(item => [item[1], item[2]])));
-assert.equal(palettes.length, 2);
-assert.deepEqual([...palettes[0].keys()], [...palettes[1].keys()], "Both themes define the same tokens");
-
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).slice(0, 3).map(value => parseInt(value, 16) / 255)
     .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -108,7 +110,7 @@ function luminance(hex) {
 }
 for (const palette of palettes) {
   const textTokens = ["--text", "--muted", "--accent", "--atlas-ink", "--atlas-muted",
-    ...["vla", "world", "action", "reasoning", "data", "evaluation"].map(field => `--atlas-${field}`)];
+    ...clusters.map(field => `--atlas-${field.id}`)];
   for (const token of textTokens) {
     const foreground = luminance(palette.get(token));
     const background = luminance(palette.get(token.startsWith("--atlas-") ? "--atlas-bg" : "--bg"));
@@ -166,6 +168,8 @@ let highlightedPages = 0;
 for (const path of htmlFiles("dist")) {
   const html = read(path);
   if (/<meta[^>]+http-equiv="refresh"/i.test(html)) continue;
+  // The standalone ledger PWA has its own manifest, shell and theme.
+  if (path === "dist/save-money/index.html") continue;
   pages++;
   assert.equal((html.match(/<button\b[^>]*data-theme-toggle/g) || []).length, 1, `${path}: one accessible theme control`);
   const preferenceStart = html.indexOf("const key = \"txtxx-theme\"");

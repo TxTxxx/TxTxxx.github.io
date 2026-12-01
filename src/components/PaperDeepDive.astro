@@ -1,4 +1,5 @@
 ---
+import "katex/dist/katex.min.css";
 import { render, type CollectionEntry } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
@@ -28,16 +29,20 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   image={entry.data.hero_image}
 >
   <header class="deep-hero">
-    <a class="back-link" href="/papers/">← 查看最新一期 Paper Radar</a>
-    <div class="deep-label">自动导读 · {entry.data.venue}</div>
+    <nav class="guide-backlinks" aria-label="返回论文栏目">
+      <a class="back-link" href="/papers/">← 最新一期 Paper Radar</a>
+      <a class="back-link" href="/papers/deep-dive/">导读归档</a>
+    </nav>
+    <div class="deep-label"><span>自动导读</span><time datetime={editionDate}>{formattedDate}</time><span>{entry.data.reading_time}</span></div>
     <h1>{entry.data.title}</h1>
     <p class="paper-title">{entry.data.paper_title}</p>
-    <p class="hero-summary">{entry.data.summary}</p>
-    <div class="hero-meta">
-      <time datetime={editionDate}>{formattedDate}</time>
-      <span>{entry.data.reading_time}</span>
-      <span>{entry.data.authors}</span>
-      <span>{entry.data.institutions}</span>
+    <div class="guide-intro">
+      <p class="hero-summary">{entry.data.summary}</p>
+      <dl class="hero-meta">
+        <div><dt>作者</dt><dd>{entry.data.authors}</dd></div>
+        <div><dt>机构</dt><dd>{entry.data.institutions}</dd></div>
+        <div><dt>出处</dt><dd>{entry.data.venue}</dd></div>
+      </dl>
     </div>
     <div class="source-actions">
       <a class="button-link" href={entry.data.paper_url} target="_blank" rel="noreferrer">打开原论文 PDF</a>
@@ -64,43 +69,22 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
 
 <style>
   .deep-hero {
-    position: relative;
-    overflow: hidden;
-    padding: clamp(1.7rem, 5vw, 4rem);
-    border: 1px solid var(--line);
-    border-radius: 2.2rem;
-    background:
-      radial-gradient(circle at 85% 15%, var(--accent-soft), transparent 18rem),
-      var(--paper-gradient);
-    box-shadow: var(--shadow);
+    max-width: 64rem;
+    margin: 0 auto;
+    padding-bottom: clamp(1.5rem, 4vw, 3rem);
+    border-bottom: 1px solid var(--line);
   }
-
-  .back-link {
-    display: inline-flex;
-    margin-bottom: 2.2rem;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .back-link:hover,
-  .back-link:focus-visible {
-    color: var(--accent);
-  }
-
-  .deep-label {
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    letter-spacing: 0.12em;
-  }
-
+  .guide-backlinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--text); margin-bottom: clamp(1rem, 2.8vw, 2rem); }
+  .back-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent); font-size: .88rem; }
+  .back-link:hover { text-decoration: underline; text-underline-offset: .25em; }
+  .deep-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem .85rem; color: var(--muted); font: 550 .83rem/1.5 var(--mono); }
+  .deep-label > :first-child { padding: .25rem .55rem; background: var(--accent); color: var(--on-emphasis); }
   .deep-hero h1 {
-    max-width: 12ch;
-    margin: 0.65rem 0 0.75rem;
-    font-family: var(--serif);
-    font-size: clamp(3rem, 7vw, 6.2rem);
-    font-weight: 600;
-    line-height: 0.92;
+    margin: .7rem 0 .8rem;
+    font: 650 clamp(2rem, 4.6vw, 4.05rem)/1.22 var(--serif);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   .paper-title {
@@ -112,29 +96,12 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
     line-height: 1.45;
   }
 
-  .hero-summary {
-    max-width: 46rem;
-    margin: 1.6rem 0 0;
-    font-size: 1.05rem;
-    line-height: 1.8;
-  }
-
-  .hero-meta {
-    display: flex;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-    color: var(--muted);
-    font-size: 0.84rem;
-  }
-
-  .hero-meta span:not(:last-child)::after,
-  .hero-meta time::after {
-    content: "·";
-    margin-left: 0.55rem;
-    color: var(--muted);
-  }
-
+  .guide-intro { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(12rem, .7fr); gap: 1.2rem clamp(1.5rem, 5vw, 4rem); margin-top: 1.75rem; align-items: start; }
+  .hero-summary { margin: 0; font: 400 clamp(1.1rem, 2vw, 1.45rem)/1.75 var(--serif); }
+  .hero-meta { margin: 0; display: grid; border-top: 1px solid var(--line); }
+  .hero-meta > div { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: baseline; gap: .3rem; padding: .42rem 0; border-bottom: 1px solid var(--line); font-size: .85rem; line-height: 1.55; }
+  .hero-meta dt { color: var(--accent); font-family: var(--mono); }
+  .hero-meta dd { margin: 0; overflow-wrap: anywhere; }
   .source-actions {
     display: flex;
     gap: 0.75rem;
@@ -147,17 +114,15 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
     grid-template-columns: 13rem minmax(0, 1fr);
     gap: clamp(2rem, 6vw, 5rem);
     align-items: start;
-    max-width: 66rem;
+    max-width: 64rem;
     margin: 3rem auto 0;
   }
 
   .deep-nav {
     position: sticky;
     top: 6.5rem;
-    padding: 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: 1.2rem;
-    background: var(--bg-elevated);
+    padding: .15rem 1.25rem .4rem 0;
+    border-right: 1px solid var(--line);
   }
 
   .deep-nav nav {
@@ -167,7 +132,8 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   }
 
   .deep-nav nav a {
-    padding: 0.45rem 0;
+    padding: 0.55rem 0;
+    border-bottom: 1px dotted var(--line);
     color: var(--muted);
     font-size: 0.9rem;
   }
@@ -192,7 +158,12 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
 
   .deep-copy :global(.deep-section) {
     scroll-margin-top: 7rem;
-    margin: 0 0 4rem;
+    overflow-wrap: anywhere;
+  }
+  .deep-copy :global(.deep-section + .deep-section) {
+    margin-top: clamp(2rem, 5vw, 3.3rem);
+    padding-top: clamp(1.4rem, 3vw, 2.1rem);
+    border-top: 1px solid var(--line);
   }
 
   .deep-copy :global(.section-index) {
@@ -205,9 +176,10 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   .deep-copy :global(h2) {
     margin: 0.45rem 0 1rem;
     font-family: var(--serif);
-    font-size: clamp(2rem, 5vw, 3.25rem);
-    font-weight: 600;
-    line-height: 1.08;
+    font-size: clamp(1.65rem, 3.3vw, 2.45rem);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -.025em;
   }
 
   .deep-copy :global(h3) {
@@ -220,12 +192,16 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   .deep-copy :global(li) {
     line-height: 1.85;
   }
+  .deep-copy :global(p a), .deep-copy :global(li a), .deep-nav p a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: .22em;
+  }
 
-  .deep-copy :global(.verdict-box) {
-    padding: 1.35rem 1.5rem;
-    border: 1px solid var(--accent-line);
-    border-radius: 1.3rem;
-    background: linear-gradient(145deg, var(--accent-soft), var(--bg-elevated));
+  .deep-copy :global(.verdict-box),
+  .deep-copy :global(.signal-note) {
+    padding: .15rem 0 .15rem 1rem;
+    border-left: 2px solid var(--accent);
   }
 
   .deep-copy :global(.verdict-box strong) {
@@ -245,17 +221,15 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   .deep-copy :global(.metric-grid) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.8rem;
+    gap: 1.25rem;
     margin-top: 1.2rem;
   }
 
   .deep-copy :global(.question-grid > div),
   .deep-copy :global(.mechanism-grid > div),
   .deep-copy :global(.metric-grid > div) {
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: 1.1rem;
-    background: var(--bg-elevated);
+    padding: 1rem .35rem 0 0;
+    border-top: 1px solid var(--line);
   }
 
   .deep-copy :global(.question-grid strong),
@@ -276,37 +250,26 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   }
 
   .deep-copy :global(.paper-figure) {
-    margin: 1.7rem 0;
-    padding: 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 1.3rem;
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow);
+    margin: clamp(1.75rem, 4vw, 3.2rem) 0;
   }
-
   .deep-copy :global(.paper-figure img) {
+    display: block;
     width: 100%;
-    border-radius: 0.8rem;
+    height: auto;
+    object-fit: contain;
   }
-
   .deep-copy :global(.paper-figure figcaption) {
-    padding: 0.85rem 0.25rem 0.15rem;
+    padding: .75rem 0 .9rem;
+    border-bottom: 1px solid var(--line);
     color: var(--muted);
-    font-size: 0.78rem;
-    line-height: 1.55;
+    font-size: .85rem;
+    line-height: 1.65;
   }
 
   .deep-copy :global(.paper-figure figcaption a) {
     color: var(--accent);
     text-decoration: underline;
-    text-underline-offset: 0.16em;
-  }
-
-  .deep-copy :global(.signal-note) {
-    padding: 1rem 1.15rem;
-    border-left: 0.28rem solid var(--accent);
-    border-radius: 0 1rem 1rem 0;
-    background: var(--bg-elevated);
+    text-underline-offset: .22em;
   }
 
   .deep-copy :global(.signal-note p) {
@@ -350,12 +313,15 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   }
 
   @media (max-width: 850px) {
-    .deep-layout {
+    .guide-intro, .deep-layout {
       grid-template-columns: 1fr;
     }
 
     .deep-nav {
       position: static;
+      padding: 0 0 1rem;
+      border: 0;
+      border-bottom: 1px solid var(--line);
     }
 
     .deep-nav nav {
