@@ -7,15 +7,8 @@ import { getLibraryVolumes } from "../data/tapes";
 const volumes = getLibraryVolumes(await getCollection("blog", ({ data }) => !data.draft));
 ---
 
-<BaseLayout title="Field Editions · TxTxx 的私人书架" description="TxTxx 的研究档案。翻阅机器人学习实验、模型笔记、赛场手记与论文星图。" pathname="/">
+<BaseLayout title="Field Editions · TxTxx 的私人书架" description="TxTxx 的私人书架，收录 WBCD 赛场手记、Atlas 论文星图和 Paper Radar 论文选辑。" pathname="/">
   <Fragment slot="before-paint"><script src="../lib/tape-shelf.ts"></script></Fragment>
-  <script slot="head" is:inline>
-    const bookmark = new URL(location.href);
-    if (bookmark.searchParams.has("category") || /^#post-[a-f0-9]+$/.test(bookmark.hash)) {
-      bookmark.pathname = "/blog/";
-      location.replace(bookmark.href);
-    }
-  </script>
   <div class="collection">
     <TapeShelf tapes={volumes}>
       <h1 class="collection-title" slot="heading" lang="en">Field <em>Editions</em><i>.</i></h1>

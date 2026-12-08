@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { Color } from "three";
+import { createMarkdownProcessor } from "@astrojs/markdown-remark";
+import config from "../astro.config.mjs";
 import { clusters } from "../src/lib/atlas-topics.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -163,14 +165,14 @@ function htmlFiles(directory) {
     return entry.isDirectory() ? htmlFiles(path) : path.endsWith(".html") ? [path] : [];
   });
 }
-let pages = 0;
+const pages = new Set();
 let highlightedPages = 0;
 for (const path of htmlFiles("dist")) {
   const html = read(path);
   if (/<meta[^>]+http-equiv="refresh"/i.test(html)) continue;
   // The standalone ledger PWA has its own manifest, shell and theme.
   if (path === "dist/save-money/index.html") continue;
-  pages++;
+  pages.add(path);
   assert.equal((html.match(/<button\b[^>]*data-theme-toggle/g) || []).length, 1, `${path}: one accessible theme control`);
   const preferenceStart = html.indexOf("const key = \"txtxx-theme\"");
   assert.ok(preferenceStart >= 0 && preferenceStart < html.indexOf("<body"), `${path}: initialize preference before paint`);
@@ -181,6 +183,13 @@ for (const path of htmlFiles("dist")) {
     assert.ok(html.includes("--shiki-dark:"), `${path}: dark syntax tokens`);
   }
 }
-assert.ok(pages > 30);
-assert.ok(highlightedPages > 0);
-console.log(`Verified theme preference behavior, Atlas materials/data preservation, ${pages} pages and ${highlightedPages} syntax-highlighted pages.`);
+for (const path of ["dist/index.html", "dist/atlas/index.html", "dist/papers/index.html"]) {
+  assert.ok(pages.has(path), `Expected themed page: ${path}`);
+}
+// Keep both palettes covered even when no published article contains a code block.
+const markdown = await createMarkdownProcessor(config.markdown);
+const sample = await markdown.render("```js\nconst sample = 1;\n```");
+assert.match(sample.code, /class="astro-code/);
+assert.match(sample.code, /--shiki-light:/);
+assert.match(sample.code, /--shiki-dark:/);
+console.log(`Verified theme behavior, Atlas materials/data, both syntax palettes and ${pages.size} pages (${highlightedPages} containing code).`);

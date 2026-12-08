@@ -8,7 +8,6 @@ import { getPostVolume } from "../../data/tapes";
 import { blogCategoryLabels } from "../../lib/blog-categories";
 import BookJacket from "../../components/BookJacket.astro";
 import BookContents from "../../components/BookContents.astro";
-import { openvlaReadingOrder } from "../../data/openvla-series";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog", ({ data }) => !data.draft);
@@ -25,7 +24,6 @@ const cover = await optimizedImage(post.data.cover_image);
 const transitionName = `post-${Buffer.from(post.id).toString("hex")}`;
 const isoDate = post.data.date.toISOString().slice(0, 10);
 const isFieldJournal = post.id === "blog/2026-06-20-icra-wbcd-logistics-packing-journal";
-const inOpenVlaSeries = openvlaReadingOrder.some(entry => entry.id === post.id);
 const category = post.data.category ?? (post.id.startsWith("journal/") ? "journal" : "tech-sharing");
 const photos = isFieldJournal ? await Promise.all([
   { file: "wbcd-main-stage-casual-snapshot.jpeg", label: "主舞台", caption: "主舞台附近。", alt: "红色主舞台背景前的机器人和现场器材" },
@@ -51,10 +49,6 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
     <header class="post-header">
       <nav class="post-returns" aria-label="阅读导航">
         <a class="back-link" href={`/?tape=${volume.slug}`}>← 返回书架</a>
-        <div>
-          {inOpenVlaSeries && <a href="/series/openvla/">OpenVLA 系列目录</a>}
-          <a data-reading-back href={`/blog/#${transitionName}`} hidden>返回目录</a>
-        </div>
       </nav>
       <div class="folio-spread" data-tape-destination>
         <div class="post-header-copy">
@@ -128,12 +122,10 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
 <style>
   .post-article { --leaf: var(--bg-elevated); max-width: 72rem; min-width: 0; margin-inline: auto; display: grid; grid-template-columns: minmax(10rem, .27fr) minmax(0, 1fr); column-gap: clamp(1.6rem, 5.5vw, 4.8rem); align-items: start; }
   .post-header { grid-column: 1 / -1; margin: 0 0 clamp(2.25rem, 4vw, 3.7rem); min-width: 0; }
-  .post-returns, .post-returns div { display: flex; align-items: center; justify-content: space-between; gap: .35rem 1.1rem; flex-wrap: wrap; }
   .post-returns { margin-bottom: .8rem; }
   .post-returns a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font: 550 .88rem/1.5 var(--sans); }
   .post-returns .back-link { color: var(--accent); }
   .post-returns a:hover, .reading-actions a:hover, .reading-colophon a:hover { text-decoration: underline; text-underline-offset: .25em; }
-  .post-returns [hidden] { display: none; }
   .folio-spread {
     display: grid;
     min-height: min(64svh, 42rem);

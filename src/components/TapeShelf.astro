@@ -6,20 +6,20 @@ interface Props { tapes: readonly Volume[] }
 const { tapes: collection } = Astro.props;
 const initial = Math.max(0, collection.findIndex(volume => volume.slug === "wbcd"));
 const selected = collection[initial];
-const specialVolumes = collection.filter(volume => volume.kind !== "article");
-const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达", catalog: "总目" } as const;
+const bookmarks = collection.filter(volume => volume.slug === "wbcd" || volume.kind !== "article");
+const kinds = { atlas: "图谱", radar: "雷达" } as const;
 ---
 
 {selected && <section class="tape-shelf" data-tape-shelf aria-label="选书架">
   <header class="library-heading">
     <slot name="heading" />
-    {specialVolumes.length > 0 && <nav class="shelf-bookmarks" aria-label="特殊卷书签">
-      {specialVolumes.map(volume => (
+    {bookmarks.length > 0 && <nav class="shelf-bookmarks" aria-label="书架书签">
+      {bookmarks.map(volume => (
         <a href={`#book-${volume.slug}`} data-jump-volume={volume.slug}
           aria-label={`翻到${volume.title}`} aria-current={volume.slug === selected.slug ? "true" : undefined}
           style={`--bookmark-paper:${volume.stock};--bookmark-ink:${volume.ink}`}>
           <span class="bookmark-ribbon" aria-hidden="true"></span>
-          {volume.kind === "catalog" ? volume.title : volume.cover}
+          {volume.cover}
         </a>
       ))}
     </nav>}
@@ -30,7 +30,7 @@ const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达",
         const half = Math.floor(collection.length / 2);
         const slot = ((i - initial + half + collection.length) % collection.length) - half;
         return (
-          <a class="tape" id={volume.kind !== "article" ? `book-${volume.slug}` : undefined} href={volume.href} data-tape-link={volume.slug}
+          <a class="tape" id={`book-${volume.slug}`} href={volume.href} data-tape-link={volume.slug}
             data-title={volume.title} data-label={volume.label} data-slot={slot}
             data-active={i === initial ? "true" : undefined} data-offstage={Math.abs(slot)>15 ? "" : undefined}
             aria-label={volume.title} aria-current={i === initial ? "true" : undefined}
@@ -40,7 +40,7 @@ const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达",
             <span class="tape-lean" aria-hidden="true"><span class="tape-box">
               <span class="page-head"></span><span class="page-edge"></span>
               <span class="box-face spine">
-                {volume.kind && volume.kind !== "article" ? (
+                {volume.kind !== "article" ? (
                   <span class="spine-special"><i aria-hidden="true"></i>{kinds[volume.kind]}</span>
                 ) : <span class="spine-code"></span>}
                 <b>{volume.spine}</b><span class="book-folio" title={volume.folio}>{volume.folio.length > 5 ? volume.folio.slice(-4) : volume.folio}</span>
@@ -82,7 +82,7 @@ const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达",
             <a href={volume.href} data-select-volume={volume.slug} data-volume-kind={volume.kind} data-category={volume.category} aria-current={volume.slug===selected.slug?"true":undefined}>
               <span class="directory-folio" data-long={volume.folio.length > 5 ? "" : undefined} style={`--stock:${volume.stock};--ink:${volume.ink}`}>{volume.folio}</span>
               <span class="directory-titles"><strong>{volume.title}</strong>{volume.kind === "article" && <small>{volume.category}</small>}</span>
-              {volume.kind && volume.kind !== "article" && <span class="directory-special">{kinds[volume.kind]}</span>}
+              {volume.kind !== "article" && <span class="directory-special">{kinds[volume.kind]}</span>}
             </a>
           </li>)}
         </ol>
@@ -210,10 +210,8 @@ const kinds = { article: "", series: "专题", atlas: "图谱", radar: "雷达",
     background:var(--ink); color:var(--stock); font:750 clamp(9px,.7vw,12px)/1 var(--sans); letter-spacing:.015em;
   }
   .spine-special i { width:.72em; height:.72em; border:1px solid currentColor; }
-  [data-volume-kind="series"] .spine-special i { border:0; border-inline:3px double; }
   [data-volume-kind="atlas"] .spine-special i { border-radius:50% 0; transform:rotate(-45deg); }
   [data-volume-kind="radar"] .spine-special i { border:3px double; border-radius:50%; }
-  [data-volume-kind="catalog"] .spine-special i { border:0; border-block:3px double; }
   .tape:not([data-volume-kind="article"]) .spine {
     border-inline:2px solid color-mix(in srgb,var(--ink) 75%,var(--stock));
     box-shadow:inset 4px 0 2px #fff2,inset -4px 0 3px #17120e38;

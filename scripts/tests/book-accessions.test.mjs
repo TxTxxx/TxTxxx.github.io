@@ -29,10 +29,10 @@ test("a publication acquires the same accession on all routes, independently of 
   assert.equal(getPostVolume(updated).slug, book.slug);
 });
 
-test("the four reader destinations have distinct bindings and keep the accession numbers of existing books", () => {
+test("the three retained volumes keep their bindings, destinations, and accession numbers", () => {
   const destinations = [
-    ["openvla", "09", "series", "/series/openvla/"], ["atlas", "11", "atlas", "/atlas/"],
-    ["radar", "12", "radar", "/papers/"], ["catalog", "20", "catalog", "/blog/"]
+    ["atlas", "11", "atlas", "/atlas/"],
+    ["radar", "12", "radar", "/papers/"]
   ];
   const journal = post("blog/2026-06-20-icra-wbcd-logistics-packing-journal");
   const shelf = getLibraryVolumes([journal]);
@@ -41,7 +41,9 @@ test("the four reader destinations have distinct bindings and keep the accession
     assert.deepEqual(shelf.find(item => item.slug === slug), special);
     assert.deepEqual([special.folio, special.kind, special.href], [folio, kind, href]);
   }
-  assert.equal(getPostVolume(journal).folio, "10");
+  assert.deepEqual(shelf.map(item => item.slug), ["wbcd", "atlas", "radar"]);
+  assert.equal(shelf[0].folio, "10");
+  assert.equal(shelf[0].href, `/blog/${journal.id}/`);
   assert.equal(new Set(shelf.map(item => item.slug)).size, shelf.length);
   assert.equal(new Set(shelf.map(item => item.folio)).size, shelf.length);
 });
