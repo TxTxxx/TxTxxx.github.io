@@ -28,7 +28,10 @@ async function generate(input, key, extension) {
     const rotated = [5, 6, 7, 8].includes(metadata.orientation);
     const width = rotated ? metadata.height : metadata.width;
     const height = rotated ? metadata.width : metadata.height;
-    const widths = [...new Set([640, 960, 1600].map(size => Math.min(size, width)))];
+    // Common 3x phones render 320–380 CSS pixels of body copy. Avoid a
+    // jump straight to the 1600px desktop photo for widths just over 960.
+    const sizes = extension === ".png" ? [640, 960, 1600] : [640, 960, 1152, 1600];
+    const widths = [...new Set(sizes.map(size => Math.min(size, width)))];
     await mkdir(output, { recursive: true });
     const variants = [];
     for (const size of widths) {

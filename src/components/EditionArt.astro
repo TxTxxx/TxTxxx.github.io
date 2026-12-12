@@ -1,0 +1,20 @@
+---
+import type { VolumeKind } from "../data/tapes";
+
+interface Props {
+  kind: VolumeKind;
+  shape?: "wide" | "square";
+}
+const { kind, shape } = Astro.props;
+const scenes = { article: "workshop", atlas: "orbits", radar: "observatory" };
+const base = `/images/tape-shelf/${scenes[kind]}`;
+---
+<picture class="edition-art" aria-hidden="true">
+  {!shape && <source media="(max-width: 700px)" srcset={`${base}-square.avif`} />}
+  <img src={`${base}-${shape ?? "wide"}.avif`} alt="" decoding="async" />
+</picture>
+
+<style>
+  .edition-art, img { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
+  img { object-fit:cover; object-position:var(--art-position,center); }
+</style>

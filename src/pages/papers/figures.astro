@@ -1,0 +1,244 @@
+---
+import { getCollection } from "astro:content";
+import "../../styles/radar.css";
+import { getSpecialVolume } from "../../data/tapes";
+import BookJacket from "../../components/BookJacket.astro";
+import ReadingLightbox from "../../components/ReadingLightbox.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { figureThumbnail } from "../../lib/figure-thumbnail";
+import { paperFigures } from "../../lib/paper-figures";
+import { editionPapers, type RadarPaper } from "../../lib/papers";
+
+const [guides, editions] = await Promise.all([
+  getCollection("paperDeepDives", ({ data }) => !data.draft),
+  getCollection("paperRadar", ({ data }) => !data.draft)
+]);
+const entries = new Map<string, { paper: RadarPaper; number: number }>();
+for (const edition of editions) {
+  editionPapers(edition).forEach((paper, index) => {
+    if (paper.guide_url) entries.set(paper.guide_url, { paper, number: index + 1 });
+  });
+}
+
+guides.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id));
+const groups = await Promise.all(guides.map(async entry => {
+  const item = entries.get(`/papers/deep-dive/${entry.id}/`);
+  if (!item) return [];
+  const { paper, number } = item;
+  const title = paper.short_title || entry.data.title;
+  const name = title.split(/\s+·\s+|[：:]/, 1)[0].replace(/\s*(?:初读|导读)$/, "").trim() || paper.title;
+  const month = paper.date.slice(0, 7);
+  const results = await Promise.all(paperFigures(entry).map(async figure => {
+    const thumb = await figureThumbnail(figure.src, [224, 768, 1280]);
+    const href = `/papers/${paper.editionId}/?figure=${encodeURIComponent(figure.id)}#paper-${number}`;
+    return thumb ? { ...figure, href, thumb, name, month, paper } : null;
+  }));
+  return results.filter(result => result !== null);
+}));
+const plates = groups.flat();
+const months = [...new Set(plates.map(plate => plate.month))];
+const volume = getSpecialVolume("radar");
+const first = plates[0];
+---
+
+<BaseLayout title="按图找论文 | Paper Radar" description="浏览论文插图和实验表格，放大原图或直接查看对应的论文和 PDF 页码。" pathname="/papers" canonicalPath="/papers/figures/">
+  <span slot="brand-mark" class="issue-jacket" aria-hidden="true"><BookJacket volume={volume} /></span>
+  <nav slot="reading-header" class="radar-library" aria-label="论文导航">
+    <a href="/papers/" data-radar-return>← Paper Radar</a>
+  </nav>
+  <Fragment slot="before-paint"><script src="../../lib/figure-index.ts"></script></Fragment>
+  <div class="figure-index">
+    <h1 class="visually-hidden">按图找论文</h1>
+    {first ? (
+      <>
+        <section class="projection" aria-label="论文插图" hidden>
+          <div class="exposure">
+            <div class="record">
+              <p class="folio"><time></time><span data-label></span></p>
+              <h2 aria-live="polite" aria-atomic="true"><span data-name></span><i>.</i></h2>
+              <p class="title" lang="en" data-title></p>
+              <nav class="links" aria-label="论文与原图出处">
+                <a data-paper>查看论文 →</a>
+                <span class="sources"></span>
+              </nav>
+            </div>
+            <figure data-reading-images>
+              <a href={first.src} class="enlargement">
+                <picture>
+                  <source media="(max-width:760px)" sizes="90vw" />
+                  <img alt={first.alt} sizes="(min-width: 1340px) 672px, 50vw" fetchpriority="high" />
+                </picture>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
+                </svg>
+              </a>
+              <figcaption class="visually-hidden"></figcaption>
+            </figure>
+          </div>
+          <div role="status" class="empty" hidden>没有匹配的图表。<button type="button">清除筛选</button></div>
+        </section>
+        <div class="index-body">
+          <div class="toolbar" hidden>
+            <h2 lang="en">Figure <em>Index</em><i>.</i></h2>
+            <label class="search">
+              <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" /><path d="m12.5 12.5 6 6" />
+              </svg>
+              <input type="search" aria-label="搜索论文和图注" placeholder="搜索论文或图注" autocomplete="off" />
+            </label>
+            <select aria-label="按收录月份筛选">
+              <option value="">全部月份</option>
+              {months.map(month => <option value={month}>{month.replace("-", ".")}</option>)}
+            </select>
+            <div class="stepper">
+              <button data-step="-1" type="button" aria-label="上一张图">←</button>
+              <output aria-live="off"></output>
+              <button data-step="1" type="button" aria-label="下一张图">→</button>
+            </div>
+          </div>
+          <ol class="plates" aria-label="缩略图">
+            {plates.map(plate =>
+              <li class="plate" id={plate.plateId} data-date={plate.paper.date} data-title={plate.paper.title}
+                data-tags={plate.paper.tags.join(" ")} data-source={plate.src}>
+                <a class="read-plate" href={plate.href} aria-label={`${plate.name}，${plate.label}，查看当期论文`}>
+                  <span class="mount">
+                    <img data-src={plate.thumb.src} data-srcset={plate.thumb.srcset} alt={plate.alt} decoding="async" />
+                    <noscript><img src={plate.thumb.src} alt={plate.alt} loading="lazy" /></noscript>
+                  </span>
+                  <span class="paper-name">{plate.name}</span>
+                  <span class="figure-label">{plate.label}</span>
+                </a>
+                <span class="source-pages">
+                  {plate.sources.map(source => (
+                    <a href={source.href} target="_blank" rel="noreferrer" aria-label={`${plate.name}，${plate.label}，原论文 PDF 第 ${source.page} 页（新标签页）`}>PDF p.{source.page} ↗</a>
+                  ))}
+                </span>
+              </li>
+            )}
+          </ol>
+        </div>
+        <ReadingLightbox />
+      </>
+    ) : <p class="empty">暂时没有收录图表。</p>}
+  </div>
+</BaseLayout>
+
+<style>
+  .figure-index { padding-bottom:1.5rem; color-scheme:dark; }
+  .figure-index [hidden], .mount img:not([src]) { display:none; }
+  .projection:has(.empty:not([hidden])) .exposure { visibility:hidden; }
+  .projection .empty:not([hidden]) { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; color:var(--text); }
+  .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .projection { isolation:isolate; position:relative; background:linear-gradient(#031f24,var(--sea)); }
+  .projection::before {
+    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background:linear-gradient(180deg,#031f24,transparent 23%,transparent 70%,var(--sea) 100%),
+      linear-gradient(90deg,#031e24b3,transparent 71%),var(--horizon,url(/images/tape-shelf/radar-skyline.avif)) 49% 58% / cover;
+    opacity:.74;
+  }
+  :global(html[data-theme="dark"]) .projection::before { opacity:.5; }
+  .exposure,.index-body { width:var(--content-width); margin:auto; }
+  .exposure { display:grid; grid-template-columns:minmax(0, .82fr) minmax(0,1.18fr); align-items:center; gap:5%;
+    padding:clamp(2rem,5.1svh,4rem) 0 clamp(2.4rem,5.8svh,4.4rem); }
+  .record { align-self:start; padding-top:clamp(1.1rem,4.5svh,3.75rem); text-shadow:0 1px 10px #00151a; }
+  .folio { display:flex; align-items:center; gap:.95rem; margin:0; font:500 .81rem/1.5 var(--mono); letter-spacing:.04em; }
+  .folio span { display:flex; align-items:center; gap:.95rem; color:var(--accent); }
+  .folio span::before { content:""; width:2.65rem; height:1px; background:currentColor; }
+  h2 { margin:0; font:400 clamp(2rem,3vw,3rem)/1.02 "Baskerville",var(--serif); letter-spacing:-.055em; }
+  h2 i { font-style:normal; color:#ff9353; }
+  .record h2 { margin:1.3rem 0 .65rem -.04em; font-size:clamp(3.9rem,8.2vw,8.2rem); line-height:.98; letter-spacing:-.068em; overflow-wrap:anywhere; }
+  .record h2[data-length="medium"] { font-size:clamp(2.45rem,5.4vw,5rem); }
+  .record h2[data-length="long"] { font-size:clamp(2rem,3.65vw,3.7rem); }
+  .title { max-width:35ch; margin:0; color:#f0e8d6; font:italic 400 clamp(1.02rem,1.6vw,1.6rem)/1.38 var(--serif); text-wrap:pretty; overflow-wrap:anywhere; }
+  .links,.sources { display:flex; align-items:center; flex-wrap:wrap; gap:.1rem 1.4rem; }
+  .links { margin-top:.95rem; }
+  .links :global(a) { display:inline-flex; align-items:center; min-height:2.75rem; font:500 .9rem/1.4 var(--mono); }
+  .links [data-paper] { color:var(--accent); font:600 .95rem/1.4 var(--sans); }
+  .links :global(a:hover),.empty button:hover { text-decoration:underline; text-underline-offset:.25em; }
+  figure { position:relative; margin:0; height:clamp(21rem,min(53svh,38vw),36rem); }
+  .enlargement { display:grid; place-items:center; position:absolute; inset:0; background:white; color:#133437; box-shadow:0 18px 38px #00131755; touch-action:pan-y pinch-zoom; }
+  .enlargement picture { position:absolute; inset:.9rem; }
+  .enlargement img { width:100%; height:100%; object-fit:contain; }
+  .enlargement svg { position:absolute; width:1.65rem; height:1.65rem; bottom:.1rem; right:.1rem; background:#fffe; padding:.18rem; }
+  .enlargement:hover svg { color:#b93e16; }
+  .toolbar { display:flex; align-items:center; gap:clamp(1rem,2.5vw,2.4rem); border-top:1px solid var(--line); padding:clamp(1rem,2.4svh,1.65rem) 0; }
+  .toolbar h2 { margin-right:auto; white-space:nowrap; }
+  .toolbar h2 em { font-weight:400; }
+  .search { display:flex; align-items:center; gap:.6rem; height:2.75rem; border-bottom:1px solid var(--line); color:var(--muted); }
+  .search:focus-within { border-color:var(--accent); }
+  .search svg { flex:none; }
+  input,select,button { background:transparent; border:0; padding:0; color:var(--text); font:500 .91rem/1.45 var(--sans); }
+  input { min-width:0; width:12rem; height:100%; outline:none; }
+  input::placeholder { color:var(--muted); }
+  select,button { cursor:pointer; min-height:2.75rem; }
+  select { color:var(--muted); }
+  select option { background:var(--sea); }
+  .stepper { display:flex; align-items:center; gap:.25rem; }
+  .stepper button { min-width:2.75rem; font-size:1.55rem; line-height:1; }
+  .stepper button:hover, .empty button { color:var(--accent); }
+  .stepper button:disabled { opacity:.35; cursor:default; }
+  output { min-width:5.5rem; text-align:center; font:.82rem/1 var(--mono); }
+  .plates { --n:6; --gap:clamp(.8rem,1.5vw,1.45rem); display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:var(--gap); list-style:none; padding:0; margin:0; }
+  [data-enhanced] .plates { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:calc((100% + var(--gap)) / var(--n) - var(--gap)); overflow:auto hidden; scroll-snap-type:x proximity; scroll-padding-inline:.1rem; padding:.3rem .15rem 1.15rem; scrollbar-width:thin; scrollbar-color:var(--accent-line) transparent; overscroll-behavior-x:contain; }
+  .plates { position:relative; }
+  .plate { min-width:0; scroll-snap-align:start; }
+  [data-enhanced] .plate { scroll-margin-top:110svh; }
+  .figure-index:not([data-enhanced]) .plates { --n:3; padding-top:2rem; }
+  @media(max-width:720px) { .figure-index:not([data-enhanced]) .plates { --n:1; } }
+  .read-plate { display:flex; flex-wrap:wrap; align-items:baseline; gap:.22rem .5rem; }
+  .read-plate:focus-visible { outline-offset:2px; }
+  .mount { display:block; width:100%; position:relative; aspect-ratio:1.67; background:white; margin-bottom:.45rem; }
+  .mount img { position:absolute; inset:.35rem; width:calc(100% - .7rem); height:calc(100% - .7rem); object-fit:contain; }
+  .plate[aria-current] .mount { outline:2px solid var(--accent); outline-offset:2px; }
+  .plate[aria-current],.read-plate:hover { color:var(--accent); }
+  .plate:not([aria-current]) .mount { opacity:.76; }
+  .read-plate:is(:hover,:focus-visible) .mount { opacity:1; }
+  .paper-name { font:500 1rem/1.3 var(--serif); overflow-wrap:anywhere; }
+  .figure-label,.source-pages { font:.72rem/1.4 var(--mono); color:var(--muted); }
+  .source-pages { display:flex; flex-wrap:wrap; gap:.5rem; }
+  [data-enhanced] .source-pages { display:none; }
+  .empty { text-align:center; color:var(--muted); padding:2rem; }
+  @media (prefers-reduced-motion:no-preference) {
+    .mount { transition:opacity .22s ease; }
+    .stepper button { transition:color .2s; }
+  }
+  @media(max-width:1030px) {
+    .plates { --n:5; }
+    .toolbar { gap:.85rem; }
+    input { width:9.5rem; }
+  }
+  @media(max-width:760px) {
+    .exposure { grid-template-columns:1fr; gap:1rem; padding:1.55rem 0 1.35rem; }
+    .projection::before {
+      --horizon:url(/images/tape-shelf/radar-portrait.avif);
+      background-position:center,center,center calc(12.3rem - 110vw); background-size:cover,cover,100% auto;
+      background-repeat:no-repeat; opacity:.72;
+    }
+    .record { padding:0; min-height:11.7rem; }
+    .record h2 { margin:.7rem 0 .45rem; font-size:clamp(3.2rem,12vw,4.8rem); }
+    .record h2[data-length="long"] { font-size:2rem; }
+    .title { font-size:1.04rem; max-width:none; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .folio { font-size:.72rem; }
+    .links { margin-top:.25rem; }
+    .links :global(a),.links [data-paper] { font-size:.86rem; }
+    figure { height:clamp(12rem,min(36svh,72vw),23rem); }
+    .enlargement picture { inset:.55rem; }
+    .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem .8rem; padding:.85rem 0; }
+    .toolbar h2 { font-size:clamp(1.75rem,6vw,2.4rem); }
+    .stepper { grid-area:1/2; justify-self:end; gap:0; margin-right:-.5rem; }
+    output { font-size:.75rem; min-width:4.25rem; }
+    .search { width:100%; }
+    input { font-size:1rem; width:100%; }
+    select { justify-self:end; }
+    .plates { --n:3; }
+  }
+  @media(max-width:530px) {
+    .plates { --n:2.62; }
+    .paper-name { font-size:.91rem; }
+    .figure-label { font-size:.68rem; }
+  }
+  @media(max-width:359px) {
+    .toolbar h2 { font-size:1.48rem; }
+    output { font-size:.68rem; min-width:3.8rem; }
+  }
+</style>

@@ -1,93 +1,119 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import { issueTitle } from "../lib/issue-title";
 interface Props { editions: CollectionEntry<"paperRadar">[]; currentId: string }
 const { editions, currentId } = Astro.props;
 const months = [...new Set(editions.map(item => item.data.date.toISOString().slice(0, 7)))];
 const currentIndex = editions.findIndex(item => item.id === currentId);
+const date = editions[currentIndex].data.date.toISOString().slice(0, 10);
 const newer = editions[currentIndex - 1];
 const older = editions[currentIndex + 1];
+const start = Math.max(0, Math.min(currentIndex - 3, editions.length - 7));
+const strip = editions.slice(start, start + 7).reverse();
 ---
 
-<nav class="edition-navigation" aria-label="相邻收录">
-  {newer ? <a href={`/papers/${newer.id}/`}>较新一期</a> : <span>最新一期</span>}
-  {older && <a href={`/papers/${older.id}/`}>较早一期</a>}
-  <a href="/papers/deep-dive/">导读归档</a>
-</nav>
-<details class="paper-archive" data-paper-archive>
-  <summary><strong>查找历史收录</strong> <span>{editions.length} 期</span><i aria-hidden="true"></i></summary>
-  <div class="archive-controls" hidden>
-    <label>搜索论文或主题<input type="search" placeholder="例如 VIMA、world model" /></label>
-    <label>收录月份<select><option value="">全部月份</option>{months.map(month => <option value={month}>{month}</option>)}</select></label>
+<div class="issue-tools">
+  <div class="binding">
+    <a href="/?tape=radar" data-reading-back="← 收录列表">← 书架</a>
   </div>
-  <p class="archive-status" role="status" aria-live="polite" hidden></p>
-  <ul class="archive-results">
-    {editions.map(item => (
-      <li data-month={item.data.date.toISOString().slice(0, 7)} data-search={[item.data.title, item.data.focus, item.data.best_first, ...(item.data.papers || []).map(paper => `${paper.title} ${paper.short_title || ""} ${paper.tags.join(" ")}`), (item.body || "").replace(/<[^>]+>/g, " ")].join(" ").toLocaleLowerCase()}>
-        <a href={`/papers/${item.id}/`} aria-current={item.id === currentId ? "page" : undefined}>
-          <time>{item.data.date.toISOString().slice(0, 10)}</time>
-          <span>{item.data.best_first || item.data.focus}<small>{item.data.paper_count} 篇 · {item.data.focus}</small></span>
-        </a>
-      </li>
-    ))}
-  </ul>
-  <div class="archive-pagination" hidden>
-    <button type="button" data-previous>上一页</button>
-    <span data-page></span>
-    <button type="button" data-next>下一页</button>
-  </div>
-</details>
-
-<script>
-  // Keep every archive reachable without JavaScript; enhance with bounded result pages.
-  function initArchives() {
-    document.querySelectorAll<HTMLElement>("[data-paper-archive]").forEach(root => {
-      if (root.dataset.ready) return;
-      root.dataset.ready = "true";
-      const search = root.querySelector<HTMLInputElement>("input")!;
-      const month = root.querySelector<HTMLSelectElement>("select")!;
-      const rows = [...root.querySelectorAll<HTMLElement>("li")];
-      const status = root.querySelector<HTMLElement>(".archive-status")!;
-      const previous = root.querySelector<HTMLButtonElement>("[data-previous]")!;
-      const next = root.querySelector<HTMLButtonElement>("[data-next]")!;
-      let page = 0;
-      const size = 8;
-      function update() {
-        const terms = search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-        const matches = rows.filter(row => (!month.value || row.dataset.month === month.value) && terms.every(term => row.dataset.search!.includes(term)));
-        const pages = Math.max(1, Math.ceil(matches.length / size));
-        page = Math.min(page, pages - 1);
-        rows.forEach(row => { row.hidden = true; });
-        matches.slice(page * size, (page + 1) * size).forEach(row => { row.hidden = false; });
-        status.textContent = matches.length ? `找到 ${matches.length} 期收录` : "没有匹配的收录，请更换关键词或月份。";
-        root.querySelector<HTMLElement>("[data-page]")!.textContent = `${page + 1} / ${pages}`;
-        previous.disabled = page === 0;
-        next.disabled = page === pages - 1;
-      }
-      root.querySelectorAll<HTMLElement>(".archive-controls, .archive-status, .archive-pagination").forEach(el => { el.hidden = false; });
-      search.addEventListener("input", () => { page = 0; update(); });
-      month.addEventListener("change", () => { page = 0; update(); });
-      previous.addEventListener("click", () => { page--; update(); });
-      next.addEventListener("click", () => { page++; update(); });
-      update();
-    });
-  }
-  initArchives();
-  document.addEventListener("astro:page-load", initArchives);
-</script>
+  <nav class="edition-navigation" aria-label="相邻收录">
+    {older && <a class="prior" href={`/papers/${older.id}/`} aria-label="较早一期" title="较早一期">←</a>}
+    <div class="dates">
+      {strip.map(item => {
+        const day = item.data.date.toISOString().slice(0,10);
+        return <a data-dial-date={day} href={day === date ? "#issue" : `/papers/${item.id}/`}
+          aria-label={day} aria-current={day === date ? "page" : undefined}>
+          <time datetime={day}><span>{day.slice(0,5).replace("-", ".")}</span>{day.slice(5).replace("-", ".")}</time>
+        </a>;
+      })}
+    </div>
+    {newer && <a class="following" href={`/papers/${newer.id}/`} aria-label="较新一期" title="较新一期">→</a>}
+  </nav>
+  <details class="paper-archive" data-paper-archive>
+    <summary><strong>往期</strong><span>{editions.length}</span><i aria-hidden="true"></i></summary>
+    <div class="archive-controls" hidden>
+      <label>搜索论文或主题<input type="search" placeholder="例如 VIMA、world model" /></label>
+      <label>收录月份<select><option value="">全部月份</option>{months.map(month => <option value={month}>{month}</option>)}</select></label>
+    </div>
+    <p class="archive-status" role="status" aria-live="polite" hidden></p>
+    <ul class="archive-results">
+      {editions.map(item => {
+        const title = issueTitle(item);
+        const lead = item.data.best_first;
+        return (
+          <li data-month={item.data.date.toISOString().slice(0, 7)}>
+            <a href={`/papers/${item.id}/`} data-reading-row id={`issue-${item.id}`} aria-current={item.id === currentId ? "page" : undefined}>
+              <time>{item.data.date.toISOString().slice(0, 10)}</time>
+              <span>
+                <span data-row-title={!lead || lead === title ? true : undefined}>{lead || title}</span>
+                <small>
+                  {item.data.paper_count} 篇
+                  {lead && lead !== title && <> · <span data-row-title>{title}</span></>}
+                  {item.data.focus !== title && item.data.focus !== lead && <> · {item.data.focus}</>}
+                </small>
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+    <div class="archive-pagination" hidden>
+      <button type="button" data-previous>上一页</button>
+      <span data-page></span>
+      <button type="button" data-next>下一页</button>
+    </div>
+  </details>
+</div>
 
 <style>
-  .edition-navigation, .paper-archive { max-width: 66rem; }
-  .edition-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.5rem; margin: 1rem auto .4rem; font-size: .9rem; }
-  .edition-navigation > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-  .edition-navigation > span { color: var(--muted); }
-  .edition-navigation a:last-child { margin-left: auto; }
-  .paper-archive { margin: 0 auto 1.4rem; padding: 0 clamp(.85rem, 2vw, 1.45rem); border: 1px solid var(--text); box-shadow: 2px 2px 0 var(--line); background: var(--surface-subtle); }
-  .paper-archive[open] { background: var(--bg-elevated); }
-  summary { cursor: pointer; display: flex; align-items: center; gap: .6rem; min-height: 3.4rem; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  summary span { color: var(--muted); font: .8rem/1.5 var(--mono); }
-  summary i { position: relative; width: 1rem; height: 1rem; margin-left: auto; color: var(--accent); }
-  summary i::before, summary i::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 2px solid currentColor; }
+  .issue-tools { --bar:5.75rem; position:relative; width:var(--content-width); margin:0 auto; border-top:1px solid var(--line); color:var(--muted); font-size:.92rem; }
+  .binding, .edition-navigation { position:absolute; top:0; height:var(--bar); display:flex; align-items:center; gap:1.2rem; }
+  .binding a { display:flex; min-height:2.75rem; align-items:center; }
+  .edition-navigation { left:50%; translate:-50% 0; display:grid; grid-template-columns:2.75rem auto 2.75rem; gap:.35rem; white-space:nowrap; }
+  .edition-navigation a { display:grid; place-items:center; height:2.75rem; font:1.45rem/1 var(--serif); }
+  .dates { grid-column:2; display:flex; gap:.35rem; }
+  .following { grid-column:3; }
+  .dates a { position:relative; padding:0 .72rem; color:var(--muted); }
+  .dates time { font:500 .86rem/1.2 var(--mono); letter-spacing:.025em; color:inherit; }
+  .dates a[aria-current] { color:var(--accent); }
+  .dates a[aria-current] time { font-weight:700; }
+  .dates a[aria-current]::after { content:""; position:absolute; top:calc(50% + 1.05rem); width:1.55rem; border-bottom:2px solid; }
+  .dates a:is([data-tuned],:hover,:focus-visible) { color:var(--accent); }
+  .dates time span { display:none; }
+  @media(max-width:1040px) {
+    .dates a { padding:0 .45rem; }
+    .dates { gap:0; }
+  }
+  @media(max-width:850px) {
+    .dates a:not([aria-current]), .dates a[aria-current]::after { display:none; }
+    .dates a[aria-current] { color:var(--text); padding:0; }
+    .dates time span { display:inline; }
+  }
+  .paper-archive { scroll-margin-top:4rem; color-scheme:dark; }
+  summary { cursor:pointer; display:flex; width:fit-content; margin-left:auto; align-items:center; gap:.5rem; min-height:var(--bar); list-style:none; }
+  summary:hover { color:var(--accent); }
+  summary strong { font-weight:550; }
+  summary span { font:.84rem/1 var(--mono); color:var(--muted); }
+  summary i { position:relative; width:.95rem; height:.95rem; margin-left:.3rem; color:var(--accent); }
+  summary::-webkit-details-marker { display:none; }
+  @media(max-width:700px) {
+    .issue-tools { --bar:4.75rem; font-size:.86rem; }
+    .edition-navigation { gap:0; }
+    .edition-navigation time { font-size:.85rem; letter-spacing:0; }
+    .binding { gap:.65rem; }
+    summary { gap:.35rem; }
+    summary i { margin:0; width:.7rem; }
+    summary span { font-size:.75rem; }
+  }
+  @media(max-width:520px) {
+    .binding a { font-size:.75rem; }
+  }
+  @media(max-width:375px) {
+    summary span { display:none; }
+    .edition-navigation time { font-size:.74rem; }
+    .edition-navigation { grid-template-columns:2.2rem auto 2.2rem; }
+  }
+  summary i::before, summary i::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1.5px solid currentColor; }
   summary i::after { transform: rotate(90deg); }
   details[open] summary i::after { transform: rotate(0); }
   @media (prefers-reduced-motion: no-preference) {
@@ -108,6 +134,7 @@ const older = editions[currentIndex + 1];
   li a { display: grid; grid-template-columns: 7.3rem minmax(0, 1fr); gap: clamp(1rem, 3vw, 2.65rem); padding: 1rem 0; line-height: 1.5; overflow-wrap: anywhere; }
   li a > span { font: 500 1.12rem/1.5 var(--serif); }
   time { font: .75rem/1.6 var(--mono); color: var(--accent); }
+  small [data-row-title] { display: inline-block; }
   small { display: block; margin-top: .3rem; font: .82rem/1.55 var(--sans); color: var(--muted); }
   a[aria-current="page"] { color: var(--accent); }
   .archive-pagination { display: flex; align-items: center; justify-content: space-between; padding: 1rem 0; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,38 @@
+<div class="listening" data-listening hidden>
+  <a class="sample" data-preview-link>
+    <div>
+      <h2 lang="en"></h2>
+      <p></p>
+      <span>阅读本期 →</span>
+    </div>
+    <div class="screen" hidden></div>
+  </a>
+</div>
+
+<style>
+  .listening { grid-area:1 / 1 / 3 / 2; min-width:0; padding:.65rem 0 1rem; }
+  .sample { display:grid; grid-template-columns:minmax(0,1.34fr) minmax(0,1fr); gap:clamp(2rem,6vw,6rem); align-items:start; }
+  h2 { font:400 clamp(1.55rem,2.7vw,2.75rem)/1.12 "Baskerville",var(--serif); letter-spacing:-.03em; margin:0; text-wrap:balance; }
+  p { margin:1rem 0 .6rem; color:#dce8df; font-size:clamp(1rem,1.25vw,1.14rem); line-height:1.8; }
+  p,h2 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; }
+  .sample span { display:inline-block; color:var(--accent); font-size:.94rem; line-height:2.5rem; }
+  .sample:hover span { text-decoration:underline; text-underline-offset:.22em; }
+  .screen { display:grid; place-items:center; height:clamp(12rem,20vw,18rem); background:radial-gradient(ellipse,#26483e66,transparent 68%); }
+  .screen[hidden],.listening[hidden] { display:none; }
+  .screen :global(img) { width:100%; height:100%; min-height:0; object-fit:contain; }
+  @media(min-width:821px) {
+    .sample:has(.screen[hidden]) > div:first-child { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:clamp(2rem,6vw,6rem); }
+    .sample:has(.screen[hidden]) p { margin:0; -webkit-line-clamp:5; }
+    .sample:has(.screen[hidden]) span { grid-column:2; }
+  }
+  @media(max-width:820px) {
+    .listening { padding-top:.35rem; }
+    .sample { display:flex; flex-direction:column; gap:.8rem; }
+    .sample p { margin:.6rem 0 0; line-height:1.72; -webkit-line-clamp:4; }
+    .screen { width:100%; height:12rem; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .screen :global(img) { animation:expose .16s ease-out; }
+    @keyframes expose { from { opacity:0; transform:translateY(3px); } }
+  }
+</style>

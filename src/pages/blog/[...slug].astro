@@ -1,13 +1,17 @@
 ---
-import "katex/dist/katex.min.css";
+import MathStyles from "../../components/MathStyles.astro";
 import { getCollection, render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import type { CollectionEntry } from "astro:content";
 import { optimizedImage } from "../../lib/optimized-image.mjs";
+import { getImage } from "astro:assets";
 import { getPostVolume } from "../../data/tapes";
 import { blogCategoryLabels } from "../../lib/blog-categories";
 import BookJacket from "../../components/BookJacket.astro";
+import EditionArt from "../../components/EditionArt.astro";
 import BookContents from "../../components/BookContents.astro";
+import ReadingHeader from "../../components/ReadingHeader.astro";
+import ReadingLightbox from "../../components/ReadingLightbox.astro";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog", ({ data }) => !data.draft);
@@ -18,12 +22,18 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props as { post: CollectionEntry<"blog"> };
-const { Content, headings } = await render(post);
+const { Content, headings, remarkPluginFrontmatter } = await render(post);
 const volume = getPostVolume(post);
 const cover = await optimizedImage(post.data.cover_image);
 const transitionName = `post-${Buffer.from(post.id).toString("hex")}`;
 const isoDate = post.data.date.toISOString().slice(0, 10);
 const isFieldJournal = post.id === "blog/2026-06-20-icra-wbcd-logistics-packing-journal";
+// Only these negatives belong to the filmstrip. Importing the entire directory
+// makes Astro emit another copy of every unused original.
+const negatives = import.meta.glob<ImageMetadata>(
+  "/public/images/WBCD/wbcd-{main-stage-casual-snapshot,visit-humanoid-lift-frame-setup,training-data-collection-workstation}.jpeg",
+  { eager: true, import: "default" }
+);
 const category = post.data.category ?? (post.id.startsWith("journal/") ? "journal" : "tech-sharing");
 const photos = isFieldJournal ? await Promise.all([
   { file: "wbcd-main-stage-casual-snapshot.jpeg", label: "主舞台", caption: "主舞台附近。", alt: "红色主舞台背景前的机器人和现场器材" },
@@ -31,8 +41,11 @@ const photos = isFieldJournal ? await Promise.all([
   { file: "wbcd-training-data-collection-workstation.jpeg", label: "工作站", caption: "采集训练数据的工作站。", alt: "团队采集训练数据时使用的显示器、线缆和工作台" }
 ].map(async photo => {
   const src = `/images/WBCD/${photo.file}`;
-  const optimized = await optimizedImage(src);
-  return { ...photo, src, srcset: optimized?.srcset };
+  const original = negatives["/public" + src];
+  const preview = await getImage({ src:original, width:480, widths:[320,480,720], format:"webp", quality:76 });
+  // Reading the imported asset directly registers another full-size JPEG for output.
+  const { width, height } = preview.options.src as ImageMetadata;
+  return { ...photo, src, srcset:preview.srcSet.attribute, width, height };
 })) : [];
 const firstPhoto = photos[0];
 // Move a plain opening paragraph into the field-note masthead. Rich Markdown stays in the body.
@@ -45,6 +58,8 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
 ---
 
 <BaseLayout title={`${post.data.title} | TxTxx`} description={post.data.summary} pathname="/blog" shelfSlug={volume.slug} hasBookCover>
+  <MathStyles slot="head" html={post.rendered?.html} />
+  <ReadingHeader slot="reading-header" title={isFieldJournal ? "WBCD 手记" : volume.cover} stock={volume.stock} volume={volume.slug} />
   <article class:list={["post-article", { "field-post": isFieldJournal }]} data-lifted-opening={journalOpening ? "true" : undefined} style={`--book-ink: ${volume.ink}`}>
     <header class="post-header">
       <nav class="post-returns" aria-label="阅读导航">
@@ -53,7 +68,7 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
       <div class="folio-spread" data-tape-destination>
         <div class="post-header-copy">
           <div class="folio-label"><span>Vol. {volume.folio}</span><span>{blogCategoryLabels[category]}</span></div>
-          <h1 aria-label={post.data.title}>
+          <h1 id="reading-title" aria-label={post.data.title}>
             {isFieldJournal && journalTitle
               ? <><small>{journalSeries}：</small>{titleEnd !== undefined ? <>{titleLead}<em>{featuredPhrase}</em>{titleEnd}</> : journalTitle}</>
               : post.data.title}
@@ -66,6 +81,7 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
           </div>
         </div>
         <div class="front-leaf">
+          <div class="front-landscape"><EditionArt kind="article" shape="square" /></div>
           <div class="jacket-print" id="edition-cover" data-motion-book={volume.slug} aria-hidden="true"><BookJacket volume={volume} /></div>
         </div>
       </div>
@@ -73,15 +89,21 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
         {firstPhoto ? (
           <div class="post-header-media" id="book-plate" data-cover-fit={post.data.cover_fit ?? "contain"} data-field-gallery>
             <div class="plate-heading"><span>现场底片</span><span>ICRA WBCD · {isoDate.slice(0, 4)}</span></div>
-            <figure class="field-print">
-              <div class="field-image" data-post-cover style={`--post-transition: ${transitionName}`}>
-                <img src={firstPhoto.src} srcset={firstPhoto.srcset} sizes="(max-width: 700px) 83vw, 390px" alt={firstPhoto.alt} loading="eager" decoding="async" />
-              </div>
+            <figure class="field-print" data-reading-images>
+              <a class="field-image" href={firstPhoto.src} data-post-cover style={`--post-transition: ${transitionName}`}>
+                <img src={firstPhoto.src} srcset={firstPhoto.srcset} sizes="auto, (max-width: 640px) 53vw, 230px"
+                  width={firstPhoto.width} height={firstPhoto.height} alt={firstPhoto.alt} loading="lazy" decoding="async" fetchpriority="low" />
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" />
+                </svg>
+              </a>
               <figcaption aria-live="polite"><span data-film-caption>{firstPhoto.caption}</span><span data-film-count>01 / {String(photos.length).padStart(2, "0")}</span></figcaption>
             </figure>
             <div class="film-tabs" role="group" aria-label="选择现场底片" hidden>
               {photos.map((photo, index) => (
-                <button type="button" aria-pressed={index === 0 ? "true" : "false"} data-film-src={photo.src} data-film-srcset={photo.srcset} data-film-alt={photo.alt} data-film-caption={photo.caption}>{photo.label}</button>
+                <button type="button" aria-pressed={index === 0 ? "true" : "false"}
+                  data-film-src={photo.src} data-film-srcset={photo.srcset} data-film-width={photo.width} data-film-height={photo.height}
+                  data-film-alt={photo.alt} data-film-caption={photo.caption}>{photo.label}</button>
               ))}
             </div>
           </div>
@@ -96,54 +118,82 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
       </div>
     </header>
 
-    <BookContents headings={headings} photos={isFieldJournal} />
-    <div class="post-body" id="reading-text" tabindex="-1">
+    <BookContents headings={headings} photoContents={remarkPluginFrontmatter.photoContents} />
+    <div class="post-body" id="reading-text" tabindex="-1" data-reader-start data-reading-images>
       <Content />
     </div>
   </article>
+  <script is:inline>
+    // The native lazy threshold can include several full-width photos below the
+    // cover. Reserve their exact aspect ratios until the reader is close.
+    if ("IntersectionObserver" in window) {
+      const reveal = frame => {
+        frame.removeAttribute("data-pending-photo");
+        frame.style.removeProperty("--photo-ratio");
+        near.unobserve(frame);
+      };
+      const near = new IntersectionObserver(entries => {
+        for (const entry of entries) if (entry.isIntersecting) reveal(entry.target);
+      }, {rootMargin: "420px 0px"});
+      for (const img of document.querySelectorAll(".post-body figure > a[href]:only-of-type > img[loading=lazy][width][height]")) {
+        if (img.style.width !== "100%") continue;
+        const frame = img.parentElement;
+        frame.style.setProperty("--photo-ratio", img.getAttribute("width") + "/" + img.getAttribute("height"));
+        frame.setAttribute("data-pending-photo", "");
+        near.observe(frame);
+      }
+      window.addEventListener("beforeprint", () => document.querySelectorAll("[data-pending-photo]").forEach(reveal));
+    }
+  </script>
   <footer class="reading-colophon">
     <div class="colophon-credit"><span>Vol. {volume.folio}</span><strong>{volume.cover}</strong>
       {post.data.tags.length > 0 && <small aria-label="文章标签">{post.data.tags.join(" / ")}</small>}
     </div>
     <a href={`/?tape=${volume.slug}`}>返回这本书 <span aria-hidden="true">↗</span></a>
   </footer>
+  <ReadingLightbox />
 </BaseLayout>
 
-<style is:global>
-  /* Keep native fragment scrolling, focus and history for Start and shared chapter links. */
-  @media screen {
-    body:has(.post-article):not(:has(#reading-text:target, #reading-text :target, #book-plate:target, #book-plate :target)) {
-      .post-body, .book-index, .plate-row, .reading-colophon, .site-header::after { display: none; }
-      .post-header { margin-bottom: 0; }
-    }
-  }
-</style>
-
 <style>
-  .post-article { --leaf: var(--bg-elevated); max-width: 72rem; min-width: 0; margin-inline: auto; display: grid; grid-template-columns: minmax(10rem, .27fr) minmax(0, 1fr); column-gap: clamp(1.6rem, 5.5vw, 4.8rem); align-items: start; }
-  .post-header { grid-column: 1 / -1; margin: 0 0 clamp(2.25rem, 4vw, 3.7rem); min-width: 0; }
+  .post-article { --leaf: var(--bg-elevated); max-width: 76.25rem; min-width: 0; margin-inline: auto; }
+  .field-post { --accent:var(--seal); }
+  .post-header { margin: 0 0 clamp(2.25rem, 4vw, 3.7rem); min-width: 0; }
   .post-returns { margin-bottom: .8rem; }
   .post-returns a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font: 550 .88rem/1.5 var(--sans); }
   .post-returns .back-link { color: var(--accent); }
   .post-returns a:hover, .reading-actions a:hover, .reading-colophon a:hover { text-decoration: underline; text-underline-offset: .25em; }
   .folio-spread {
     display: grid;
-    min-height: min(64svh, 42rem);
-    grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+    min-height: min(63svh, 42rem);
+    grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
     align-items: center;
-    gap: clamp(1.2rem, 3.3vw, 3.7rem);
-    padding: clamp(1.75rem, 3.8vw, 3.6rem) clamp(.25rem, 2.1vw, 2.3rem) clamp(2.5rem, 5vw, 4.5rem);
-    border-block: 1px solid var(--line);
+    gap: clamp(1.8rem, 5vw, 4.8rem);
+    padding: .4rem 0 clamp(2.5rem, 4vw, 3.7rem);
+    border-bottom: 1px solid var(--line);
   }
   .front-leaf {
     grid-area: 1 / 1;
+    position:relative;
     display: grid;
     place-items: center;
     min-width: 0;
+    padding-top:clamp(5rem,10vw,9.2rem);
+  }
+  .front-landscape {
+    --art-position: center top;
+    position:absolute;
+    inset:0 0 7%;
+    overflow:hidden;
+    background:var(--surface-subtle);
+  }
+  :global(html[data-theme="dark"]) .front-landscape :global(img) { opacity:.63; }
+  @media(prefers-reduced-motion:no-preference) {
+    .front-landscape :global(img) { animation: open-print .78s cubic-bezier(.19,.78,.2,1); }
+    @keyframes open-print { from { transform:scale(1.045); } }
   }
   .jacket-print {
     position: relative;
-    width: clamp(10.75rem, 22vw, 17.5rem);
+    width: min(62%,clamp(10.75rem, 18.4vw, 16.4rem));
     aspect-ratio: .705;
     transform: perspective(85rem) rotateY(-6deg) rotate(-2.6deg);
     box-shadow: 1px 1px 0 var(--book-ink), 3px 2px 0 #dfd5be, 4px 3px 0 #837765,
@@ -185,8 +235,7 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
   .post-header-media-frame { position: relative; max-width: 48rem; margin: .4rem auto 1.4rem; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-subtle); }
   .post-header-media-frame img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .post-header-media[data-cover-fit="cover"] .post-header-media-frame img { object-fit: cover; }
-  .post-body { grid-column: 2; grid-row: 2; min-width: 0; width: 100%; margin: 0; padding: clamp(1.5rem, 3.8vw, 3.7rem) clamp(1.25rem, 4.7vw, 4.7rem) clamp(2rem, 5vw, 4.7rem); border: 1px solid var(--line); border-left: 3px double var(--line); background: var(--leaf); box-shadow: 2px 3px 0 -1px var(--bg), 3px 4px 0 -1px var(--line); color: var(--text); font: 400 1.125rem/1.92 var(--serif); overflow-wrap: anywhere; scroll-margin-top: 5.75rem; }
-  .post-article:not(:has(> :global(.book-index:not([hidden])))) .post-body { grid-column: 1 / -1; justify-self: center; max-width: 53rem; }
+  .post-body { min-width: 0; width: min(100%, 53rem); margin-inline: auto; padding: clamp(1.5rem, 3.8vw, 3.7rem) clamp(1.25rem, 4.7vw, 4.7rem) clamp(2rem, 5vw, 4.7rem); border: 1px solid var(--line); border-left: 3px double var(--line); background: var(--leaf); box-shadow: 2px 3px 0 -1px var(--bg), 3px 4px 0 -1px var(--line); color: var(--text); font: 400 1.125rem/1.92 var(--serif); overflow-wrap: anywhere; scroll-margin-top: 5.75rem; }
   .reading-colophon { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem 1.4rem; flex-wrap: wrap; max-width: 72rem; margin: 1.45rem auto 0; padding: .7rem 0; border-top: 1px solid var(--line); color: var(--muted); }
   .reading-colophon div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .85rem; }
   .reading-colophon span { font: italic 500 .96rem var(--serif); }
@@ -276,10 +325,13 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
     border-radius: .2rem;
   }
   .post-body :global(figure) { margin: 2.2rem 0; }
+  .post-body :global([data-pending-photo]) { display:block; aspect-ratio:var(--photo-ratio); }
+  .post-body :global([data-pending-photo] img) { display:none; }
   .post-body :global(figcaption) { margin-top: .7rem; color: var(--muted); font: .875rem/1.6 var(--sans); }
 
   .post-body :global(video) {
     display: block;
+    height: auto;
     width: 100%;
     max-height: 72vh;
     margin: 2rem 0;
@@ -287,6 +339,27 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
     border-radius: 0.75rem;
     background: var(--code-bg);
     object-fit: contain;
+  }
+
+  /* The same print height frames a portrait and a landscape without cropping.
+     Constrain the column, so both the caption and the video controls fit it. */
+  .field-post .post-body :global(figure:has(> figcaption[data-frame-index])) {
+    display: grid;
+    grid-template-columns: minmax(0, min(100%, calc(72svh * var(--frame-aspect))));
+    justify-content: center;
+  }
+  .field-post .post-body :global(figure > video) { margin: 0; border-radius: .25rem; }
+  .field-post .post-body :global(figcaption[data-frame-index]) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .field-post .post-body :global(figcaption[data-frame-index])::after {
+    content: attr(data-frame-index);
+    flex: none;
+    color: var(--accent);
+    font: .75rem/1.6 var(--mono);
   }
 
   .post-body :global(code) { font-family: var(--mono); font-size: 0.875em; }
@@ -341,12 +414,14 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
   .post-body :global(tr > * + *) { border-left: 1px solid var(--line); }
 
   .post-article[data-lifted-opening] .post-body :global(> p:first-child) { display: none; }
-  .field-post [data-field-gallery] { display: grid; grid-template-columns: minmax(7rem, .45fr) minmax(0, 1fr) minmax(7rem, .45fr); align-items: center; gap: clamp(.9rem, 2.4vw, 2.4rem); padding: clamp(1.3rem, 2.3vw, 2.15rem) clamp(1rem, 2.6vw, 2.1rem); border-bottom: 1px solid var(--line); }
+  .field-post [data-field-gallery] { --print-height: clamp(13.5rem, 21vw, 19rem); display: grid; grid-template-columns: minmax(7rem, .45fr) minmax(0, 1fr) minmax(7rem, .45fr); grid-template-rows: minmax(calc(var(--print-height) + 3.25rem), auto); align-items: center; gap: clamp(.9rem, 2.4vw, 2.4rem); padding: clamp(1.3rem, 2.3vw, 2.15rem) clamp(1rem, 2.6vw, 2.1rem); border-bottom: 1px solid var(--line); }
   .plate-heading { display: grid; gap: .3rem; color: var(--muted); font: .78rem/1.5 var(--mono); }
   .plate-heading span:first-child { color: var(--text); font: 600 clamp(1.15rem, 2vw, 1.5rem)/1.4 var(--serif); }
   .field-print { justify-self: center; max-width: 100%; margin: 0; padding: .7rem .7rem .5rem; background: #ae462e; color: #fff8eb; transform: rotate(1.25deg); box-shadow: 3px 4px 0 var(--surface-subtle), 4px 5px 0 var(--line); }
-  .field-image { position: relative; }
-  .field-post .field-image img { display: block; width: auto; max-width: 100%; height: auto; max-height: clamp(13.5rem, 21vw, 19rem); margin-inline: auto; }
+  .field-image { position: relative; display: block; touch-action: pan-y pinch-zoom; }
+  .field-image:focus-visible { outline-color: currentColor; }
+  .field-image svg { position: absolute; right: .4rem; bottom: .4rem; width: 1.75rem; padding: .28rem; background: #18141299; pointer-events: none; }
+  .field-post .field-image img { display: block; width: auto; max-width: 100%; height: auto; max-height: var(--print-height); margin-inline: auto; }
   .field-print figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding-top: .45rem; font-size: .85rem; }
   [data-film-count] { font: .78rem/1.4 var(--mono); white-space: nowrap; }
   .film-tabs { display: grid; align-content: start; justify-items: start; gap: .15rem; }
@@ -355,15 +430,12 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
   .film-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--bg-elevated); }
   .film-tabs button:hover { color: var(--accent); }
   @media (max-width: 840px) {
-    .post-article { grid-template-columns: minmax(0, 1fr); }
-    .post-article > :global(.book-index) { margin: 0 0 1rem; }
-    .post-body { grid-column: 1; grid-row: auto; }
     .post-header { margin-bottom: 1.45rem; }
-    .post-article:not(:has(> :global(.book-index:not([hidden])))) .post-body { max-width: none; }
   }
   @media (max-width: 640px) {
-    .folio-spread { min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding: 1.1rem .25rem 1.5rem; }
-    .front-leaf { grid-area: 1 / 1; }
+    .folio-spread { min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding: 0 0 1.5rem; }
+    .front-leaf { padding-top:clamp(4.5rem,21vw,6rem); }
+    .front-landscape { inset-block-end:10%; }
     .jacket-print { width: clamp(6rem, min(32vw, 18svh), 9.25rem); transform: rotate(-2deg); box-shadow: 2px 2px 0 #ad9e8a, 3px 6px 7px #21160d28; }
     .post-header-copy { grid-area: 2 / 1; }
     .folio-label { padding-bottom: .5rem; }
@@ -373,11 +445,12 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
     .post-header h1 { margin: .8rem 0 .7rem; font-size: clamp(1.7rem, 6.7vw, 2.5rem); text-wrap: balance; }
     .book-abstract { font-size: 1rem; margin-top: .75rem; }
     .reading-actions { margin-top: .85rem; }
-    .field-post [data-field-gallery] { grid-template-columns: minmax(0, 1fr) auto; gap: .65rem .75rem; }
-    .plate-heading { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
-    .field-post .field-image img { max-height: 13rem; }
-    .field-print { padding: .4rem .4rem .35rem; }
-    .film-tabs button { padding-inline: .4rem; }
+    .field-post [data-field-gallery] { --print-height: clamp(13.5rem, 65vw, 18rem); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(calc(var(--print-height) + 3rem), auto) auto; gap: .75rem; padding: 1.3rem 0 .8rem; }
+    .plate-heading { display: flex; justify-content: space-between; align-items: baseline; }
+    .field-print { padding: .5rem .5rem .4rem; }
+    .film-tabs { display: flex; justify-content: center; gap: clamp(.4rem, 4vw, 1.5rem); }
+    .film-tabs button { padding-inline: .5rem; border-width: 0 0 1px; }
+    .film-tabs button[aria-pressed="true"] { background: transparent; }
     .post-body { padding: 1.25rem clamp(.85rem, 3vw, 1.3rem) 1.8rem; border-inline: 0; border-top: 1px solid var(--line); box-shadow: none; font-size: 1.065rem; line-height: 1.88; }
     .post-body :global(pre) { padding: 1rem; }
     .post-body :global(th), .post-body :global(td) { padding: 0.75rem; }
@@ -390,6 +463,19 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
 
 
 <script>
+  const videos = document.querySelectorAll<HTMLVideoElement>("video[data-reader-video]");
+  if (videos.length && "IntersectionObserver" in window) {
+    const nearVideo = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        nearVideo.unobserve(target);
+        const video = target as HTMLVideoElement;
+        video.preload = "metadata";
+        if (video.paused && video.readyState === HTMLMediaElement.HAVE_NOTHING) video.load();
+      }
+    }, { rootMargin: "320px 0px" });
+    for (const video of videos) nearVideo.observe(video);
+  }
   const originalPlate = document.querySelector<HTMLDetailsElement>("details#book-plate");
   if (originalPlate) {
     const openLinkedPlate = () => { if (location.hash === "#book-plate") originalPlate.open = true; };
@@ -398,6 +484,7 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
   }
   const gallery = document.querySelector<HTMLElement>("[data-field-gallery]");
   if (gallery) {
+    const link = gallery.querySelector<HTMLAnchorElement>(".field-image")!;
     const image = gallery.querySelector<HTMLImageElement>("img")!;
     const caption = gallery.querySelector<HTMLElement>("figcaption [data-film-caption]")!;
     const counter = gallery.querySelector<HTMLElement>("[data-film-count]")!;
@@ -410,22 +497,65 @@ const [titleLead, titleEnd] = journalTitle.split(featuredPhrase);
     window.addEventListener("pagehide", stop);
     gallery.querySelector<HTMLElement>(".film-tabs")!.hidden = false;
     let selection = 0;
-    buttons.forEach((button, index) => button.addEventListener("click", () => {
+    function showPhoto(index: number) {
       if (selection === index) return;
       selection = index;
+      const button = buttons[index];
       stop();
       buttons.forEach((item, i) => item.setAttribute("aria-pressed", String(i === index)));
+      link.href = button.dataset.filmSrc!;
       image.alt = button.dataset.filmAlt!;
+      if (button.dataset.filmWidth && button.dataset.filmHeight) {
+        image.width = Number(button.dataset.filmWidth);
+        image.height = Number(button.dataset.filmHeight);
+      } else {
+        image.removeAttribute("width");
+        image.removeAttribute("height");
+      }
       if (button.dataset.filmSrcset) image.srcset = button.dataset.filmSrcset;
       else image.removeAttribute("srcset");
-      image.src = button.dataset.filmSrc!;
+      image.src = link.href;
       caption.textContent = button.dataset.filmCaption!;
       counter.textContent = `${String(index + 1).padStart(2, "0")} / ${String(buttons.length).padStart(2, "0")}`;
       if (!motionPreference.matches) captionReveal = caption.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
       image.decode().then(() => {
         if (selection !== index || motionPreference.matches) return;
-        reveal = image.animate([{ filter: "sepia(.65) contrast(.8)", opacity: .68 }, { filter: "none", opacity: 1 }], { duration: 340, easing: "ease-out" });
+        reveal = image.animate([{ opacity: .65 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
       }).catch(() => {});
-    }));
+    }
+    buttons.forEach((button, index) => button.addEventListener("click", () => showPhoto(index)));
+    function step(direction: number) {
+      showPhoto((selection + direction + buttons.length) % buttons.length);
+    }
+    gallery.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+      if (event.target !== link) buttons[selection].focus({ preventScroll: true });
+    });
+
+    // Let the browser handle vertical scrolling and pinch zoom. A horizontal
+    // swipe selects a print and consumes only the click from that gesture.
+    let start: PointerEvent | undefined;
+    let swiped = false;
+    link.addEventListener("pointerdown", event => {
+      swiped = false;
+      start = event.isPrimary && event.pointerType === "touch" ? event : undefined;
+    });
+    link.addEventListener("pointercancel", () => { start = undefined; });
+    link.addEventListener("pointerup", event => {
+      if (!start || start.pointerId !== event.pointerId) return;
+      const dx = event.clientX - start.clientX;
+      const dy = event.clientY - start.clientY;
+      start = undefined;
+      if (Math.abs(dx) < 35 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      swiped = true;
+      step(dx < 0 ? 1 : -1);
+    });
+    link.addEventListener("click", event => {
+      if (swiped && event.detail) event.preventDefault();
+      swiped = false;
+    }, { capture: true });
   }
 </script>

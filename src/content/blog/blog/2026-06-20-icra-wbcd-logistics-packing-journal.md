@@ -53,7 +53,7 @@ WBCD 的全称是 What Bimanuals Can Do，是 ICRA 相关的双臂机器人挑�
 我们用遥操作采集数据。第一次跑通的时候，心里稍微踏实了一点，下面的视频就是当时留下的小 demo。手里握着控制器，前面是双臂平台，旁边围着遮光布，动作还谈不上漂亮。
 
 <figure style="margin: 2rem 0;">
-  <video controls preload="metadata" src="/images/WBCD/wbcd-first-teleoperation-success.mov" aria-label="Our team's first successful teleoperation run at ICRA WBCD"></video>
+  <video controls preload="metadata" width="720" height="1280" src="/images/WBCD/wbcd-first-teleoperation-success.mov" aria-label="Our team's first successful teleoperation run at ICRA WBCD"></video>
   <figcaption style="font-family: var(--sans); font-size: 0.92rem; color: var(--muted); line-height: 1.6; margin-top: 0.55rem;">第一次跑通遥操作。</figcaption>
 </figure>
 
@@ -69,7 +69,7 @@ WBCD 的全称是 What Bimanuals Can Do，是 ICRA 相关的双臂机器人挑�
 赛前有一天凌晨三点，我在现场走了一圈，拍了下面这段视频。
 
 <figure style="margin: 2rem 0;">
-  <video controls preload="metadata" src="/images/WBCD/wbcd-3am-pre-competition-debugging-walkthrough.mov" aria-label="3 AM pre-competition debugging walkthrough at ICRA WBCD"></video>
+  <video controls preload="metadata" width="720" height="1280" src="/images/WBCD/wbcd-3am-pre-competition-debugging-walkthrough.mov" aria-label="3 AM pre-competition debugging walkthrough at ICRA WBCD"></video>
   <figcaption style="font-family: var(--sans); font-size: 0.92rem; color: var(--muted); line-height: 1.6; margin-top: 0.55rem;">赛前凌晨三点。</figcaption>
 </figure>
 
@@ -81,14 +81,14 @@ WBCD 的全称是 What Bimanuals Can Do，是 ICRA 相关的双臂机器人挑�
 下面是别的队伍处理衣物的片段。现场看衣服被抓起、移动，比只读任务描述直观得多。
 
 <figure style="margin: 2rem 0;">
-  <video controls preload="metadata" src="/images/WBCD/wbcd-other-team-clothes-hanging-demo.mov" aria-label="Another team's robot clothes handling demo at ICRA WBCD"></video>
+  <video controls preload="metadata" width="1280" height="720" src="/images/WBCD/wbcd-other-team-clothes-hanging-demo.mov" aria-label="Another team's robot clothes handling demo at ICRA WBCD"></video>
   <figcaption style="font-family: var(--sans); font-size: 0.92rem; color: var(--muted); line-height: 1.6; margin-top: 0.55rem;">别的队伍处理衣物。</figcaption>
 </figure>
 
 还有一段别的队伍的比赛现场。机器人和盒子摆在桌上，工作人员和围观的人都站得很近。
 
 <figure style="margin: 2rem 0;">
-  <video controls preload="metadata" src="/images/WBCD/wbcd-other-team-logistics-packing-match.mov" aria-label="Another team's competition scene at ICRA WBCD"></video>
+  <video controls preload="metadata" width="720" height="1280" src="/images/WBCD/wbcd-other-team-logistics-packing-match.mov" aria-label="Another team's competition scene at ICRA WBCD"></video>
   <figcaption style="font-family: var(--sans); font-size: 0.92rem; color: var(--muted); line-height: 1.6; margin-top: 0.55rem;">别的队伍比赛现场。</figcaption>
 </figure>
 

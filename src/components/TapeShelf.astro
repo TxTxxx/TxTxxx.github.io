@@ -1,5 +1,6 @@
 ---
 import BookJacket from "./BookJacket.astro";
+import EditionArt from "./EditionArt.astro";
 import type { Volume } from "../data/tapes";
 
 interface Props { tapes: readonly Volume[] }
@@ -10,7 +11,7 @@ const bookmarks = collection.filter(volume => volume.slug === "wbcd" || volume.k
 const kinds = { atlas: "图谱", radar: "雷达" } as const;
 ---
 
-{selected && <section class="tape-shelf" data-tape-shelf aria-label="选书架">
+{selected && <section class="tape-shelf" data-tape-shelf data-edition={selected.kind} aria-label="选书架">
   <header class="library-heading">
     <slot name="heading" />
     {bookmarks.length > 0 && <nav class="shelf-bookmarks" aria-label="书架书签">
@@ -25,6 +26,11 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
     </nav>}
   </header>
   <div class="shelf-stage" data-shelf-stage role="group" aria-label="翻阅书架" tabindex="-1">
+    <div class="shelf-landscape" aria-hidden="true">
+      {Array.from(new Set(collection.map(volume => volume.kind))).map(kind => (
+        <template data-landscape={kind}><EditionArt kind={kind} /></template>
+      ))}
+    </div>
     <div class="shelf-track"><div class="shelf-belt">
       {collection.map((volume, i) => {
         const half = Math.floor(collection.length / 2);
@@ -35,7 +41,6 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
             data-active={i === initial ? "true" : undefined} data-offstage={Math.abs(slot)>15 ? "" : undefined}
             aria-label={volume.title} aria-current={i === initial ? "true" : undefined}
             data-volume-kind={volume.kind}
-            data-imprint={volume.label.split(" / ")[0].toLowerCase()}
             style={`--stock:${volume.stock};--ink:${volume.ink};--letters:${Math.max(1,Array.from(volume.spine).length)};--slot:${slot};--side:${Math.sign(slot)};--open:${i === initial ? 1 : 0}`}>
             <span class="tape-lean" aria-hidden="true"><span class="tape-box">
               <span class="page-head"></span><span class="page-edge"></span>
@@ -49,6 +54,7 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
                 <BookJacket volume={volume} />
                 <span class="sleeve-gloss"></span>
               </span>
+              <span class="ribbon-edge" title="续读"></span>
             </span></span>
           </a>
         );
@@ -63,13 +69,20 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
       <button class="shelf-arrow" data-step="1" type="button" aria-label="下一本">
         <svg viewBox="0 0 28 18" fill="none" aria-hidden="true"><path d="M3 9h22m-7-7 7 7-7 7"/></svg>
       </button>
+      <button class="shelf-arrow" data-turn-volume type="button" aria-label="书脊视图" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m9 4 6 1.5v10L9 14zM6 12.5c-2 1-3 2.1-3 3.3 0 2.3 4 4.2 9 4.2s9-1.9 9-4.2c0-1.2-1-2.3-3-3.3m.2-.7-.5 3 2.9-.7"/>
+        </svg>
+      </button>
     </div>
     <div class="shelf-caption">
       <a class="shelf-caption-link" href={selected.href} data-tape-link={selected.slug} data-active="true">
-        <span class="shelf-caption-label">{selected.label}</span>
         <span class="shelf-caption-title"><span data-caption-title>{selected.title}</span>
           <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2.5 12.5 12.5 2.5m-9 0h9v9"/></svg>
         </span>
+      </a>
+      <a class="shelf-resume" data-resume hidden>
+        <span class="bookmark-ribbon" aria-hidden="true"></span>续读
       </a>
     </div>
     <span class="shelf-status" role="status" aria-atomic="true"></span>
@@ -96,7 +109,7 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
     [data-tape-shelf] .shelf-stage { overflow-x:auto; padding:1rem; height:auto; }
     [data-tape-shelf] .shelf-track { position:relative; }
     [data-tape-shelf] .shelf-belt { position:relative; display:flex; width:max-content; gap:1rem; transform:none; }
-    [data-tape-shelf] .shelf-stage::before { display:none; }
+    [data-tape-shelf] .shelf-stage::before, [data-tape-shelf] .shelf-landscape { display:none; }
     [data-tape-shelf] [data-shelf-stage] a[data-tape-link] { position:relative; top:auto; left:auto; flex:0 0 var(--cover); width:var(--cover); visibility:visible; transform:none; }
     [data-tape-shelf] [data-shelf-stage] .tape-box { transform:perspective(1200px) rotateY(-90deg); }
     [data-tape-shelf] .shelf-turn, [data-tape-shelf] .directory-search { display:none; }
@@ -105,23 +118,30 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
 
 <style>
   .tape-shelf {
-    --tape-height: clamp(300px,40svh,370px);
+    --tape-height: clamp(280px,min(40svh,29vw),368px);
     --spine: calc(var(--tape-height) * .143);
     --cover: calc(var(--tape-height) * .68);
     --step: calc(var(--spine) + clamp(18px, 1.65vw, 26px));
     --margin: calc((var(--cover) - var(--spine)) * .55);
-    --shelf-blue: var(--accent);
+    --edition-accent: var(--seal);
+    --shelf-blue: var(--edition-accent);
     --floor-ink: #49321c;
     --cloth: repeating-linear-gradient(92deg, #fff2 0 1px, transparent 1px 4px),
       repeating-linear-gradient(2deg, #20170c1c 0 1px, transparent 1px 3px);
     position:relative; width:100%; color:var(--text); isolation:isolate;
   }
+  .tape-shelf[data-edition="atlas"] { --edition-accent:#3c547b; }
+  .tape-shelf[data-edition="radar"] { --edition-accent:#2c6055; }
   :global(html[data-theme="dark"]) .tape-shelf { --floor-ink:#000; }
+  :global(html[data-theme="dark"]) .tape-shelf[data-edition="atlas"] { --edition-accent:#a9c6f3; }
+  :global(html[data-theme="dark"]) .tape-shelf[data-edition="radar"] { --edition-accent:#9fcebd; }
   .library-heading { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap;
-    gap:.85rem 1.5rem; padding:clamp(1.5rem,3vw,2.85rem) 0 .35rem; }
+    gap:.85rem 1.5rem; padding:clamp(1.25rem,3.6svh,2.7rem) 0 clamp(1.2rem,3.1svh,2.5rem); }
   .shelf-bookmarks { display:flex; align-items:center; flex-wrap:wrap; gap:0 .22rem; max-width:100%; }
-  .shelf-bookmarks a { position:relative; display:inline-flex; align-items:center; gap:.43rem; min-height:44px; padding:0 .65rem;
-    color:var(--muted); font:550 .84rem/1.25 var(--sans); white-space:nowrap; }
+  .shelf-bookmarks a { position:relative; display:inline-flex; align-items:center; gap:.5rem; min-height:44px; padding:0 .85rem;
+    color:var(--muted); font:550 .93rem/1.25 var(--sans); white-space:nowrap; }
+  .shelf-bookmarks a:last-child { padding-right:0; }
+  .shelf-bookmarks a:last-child::after { right:0; }
   .bookmark-ribbon { width:.6rem; height:1rem; flex:none; background:var(--bookmark-paper);
     box-shadow:inset 1px 0 0 color-mix(in srgb,var(--bookmark-ink) 65%,transparent);
     clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%); transition:transform .16s ease-out; }
@@ -133,24 +153,45 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
   .shelf-bookmarks a:is([aria-current],:hover,:focus-visible) .bookmark-ribbon { transform:translateY(-2px); }
   .shelf-bookmarks a:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   .shelf-stage {
-    position:relative; width:100%; height:calc(var(--tape-height) + clamp(6rem,9vw,8.25rem)); overflow:clip; isolation:isolate;
+    --shelf-offset:0px;
+    position:relative; width:100%; height:calc(var(--tape-height) + clamp(6.3rem,8vw,7.8rem)); overflow:clip; isolation:isolate;
     touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; outline:none;
-    background:radial-gradient(ellipse at 50% 66%,color-mix(in srgb,var(--surface-subtle) 52%,transparent),transparent 71%);
+  }
+  .shelf-landscape {
+    position:absolute; inset:0 0 18%; z-index:-1; isolation:isolate; overflow:hidden;
+    pointer-events:none; background:var(--surface-subtle);
+  }
+  .shelf-landscape :global(picture) { opacity:0; transform:scale(1.048); }
+  .shelf-landscape :global(picture[data-visible]) { opacity:1; transform:scale(1); }
+  .shelf-landscape::after {
+    position:absolute; content:""; inset:0; box-shadow:inset 0 0 0 1px #43301e29;
+    background:radial-gradient(ellipse 31% 79% at 50% 58%,#fff7dc66,transparent);
+  }
+  :global(html[data-theme="dark"]) .shelf-landscape::after {
+    background:radial-gradient(ellipse at 48% 46%,#19192733,#12121988);
+    box-shadow:inset 0 0 0 1px #f9e6b429;
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .shelf-landscape[data-switching] :global(picture) { transition:opacity 340ms ease,transform 850ms cubic-bezier(.17,.67,.22,1); }
   }
   .shelf-stage::before {
-    position:absolute; content:""; inset-inline:-4%; top:calc(50% + var(--tape-height)/2 - 3px); height:calc(var(--tape-height)*.145);
-    background:radial-gradient(ellipse,color-mix(in srgb,var(--floor-ink) 31%,transparent),color-mix(in srgb,var(--floor-ink) 15%,transparent) 47%,transparent 73%);
-    transform:translateY(-35%); filter:blur(4px); pointer-events:none;
+    position:absolute; content:""; width:min(98%,calc(var(--tape-height)*2.25)); left:50%;
+    top:calc(50% + var(--shelf-offset) + var(--tape-height)/2 + 5px); height:calc(var(--tape-height)*.123);
+    background:radial-gradient(ellipse,color-mix(in srgb,var(--floor-ink) 44%,transparent),color-mix(in srgb,var(--floor-ink) 17%,transparent) 45%,transparent 72%);
+    transform:translate(-50%,-35%); pointer-events:none;
   }
   .shelf-stage::after { content:""; position:absolute; pointer-events:none; visibility:hidden; width:var(--step); height:var(--margin); }
   .shelf-track, .shelf-belt { position:absolute; inset:0; }
+  .shelf-track { top:calc(2 * var(--shelf-offset)); }
+  /* Let the returning book travel from above or below the shelf. Keep the
+     horizontal ends clipped so neighbouring spines stay inside the stage. */
+  [data-returning] .shelf-stage { z-index:4; overflow:visible; clip-path:inset(-100vh 0); }
   [data-travelling] .shelf-track, [data-travelling] .shelf-belt { will-change:transform; }
   .tape-shelf[data-shelf-ready] .tape { width:var(--spine); }
-  .tape-shelf[data-shelf-ready]:not([data-travelling]) .tape[data-active] { width:var(--cover); }
-  .tape[data-parked] .sleeve { content-visibility:hidden; box-shadow:none; }
-  @media(min-width:900px) {
-    .shelf-stage { width:min(calc(100vw - 2rem),calc(100% + 8.5rem)); left:50%; transform:translateX(-50%); }
-  }
+  .tape-shelf[data-shelf-ready]:not([data-travelling]) .tape[data-active] { width:var(--cover); pointer-events:none; }
+  .tape[data-active] :is(.spine,.sleeve) { pointer-events:auto; cursor:grab; }
+  .shelf-stage:has(.tape[data-turning]), .tape[data-turning] :is(.spine,.sleeve) { cursor:grabbing; }
+  .tape[data-parked] .sleeve { content-visibility:hidden; box-shadow:none; background:color-mix(in srgb,var(--stock) 76%,#241c14); }
   .tape {
     --lift:calc(var(--open)*var(--tape-height)*-.033);
     position:absolute; top:50%; left:50%; height:var(--tape-height);
@@ -162,12 +203,14 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
   .tape:focus-visible,.shelf-arrow:focus-visible,.shelf-caption-link:focus-visible,summary:focus-visible,.directory-list a:focus-visible,.directory-search input:focus-visible {
     outline:2px solid var(--shelf-blue); outline-offset:3px;
   }
+  [data-returning] .tape:focus-visible { outline-color:transparent; }
   .tape-lean { position:absolute; inset:0; pointer-events:none; transform-style:preserve-3d;
-    transform:translateY(var(--hover-lift,0px)) rotateX(var(--aim-pitch,0deg)) rotateY(var(--aim-yaw,0deg)); transition:transform 190ms ease-out; }
+    transform:translateY(var(--hover-lift,0px)) rotateX(0deg) rotateY(0deg); transition:transform 190ms ease-out; }
   @media(hover:hover) and (pointer:fine) {
-    .tape-shelf:not([data-travelling]) .tape:hover { --hover-lift:-7px; }
-    .tape-shelf:not([data-travelling]) .tape[data-active]:hover { --hover-lift:-2px; }
+    .tape-shelf:not([data-travelling]) .tape:hover { --hover-lift:-12px; }
+    .tape-shelf:not([data-travelling]) .tape[data-active]:hover { --hover-lift:-4px; }
   }
+  @property --inspect-turn { syntax:"<angle>"; inherits:false; initial-value:0deg; }
   .tape-box { position:absolute; top:0; left:50%; width:0; height:100%; transform-style:preserve-3d; pointer-events:none;
     transform:perspective(1500px) translate3d(0,var(--lift),calc(var(--open)*var(--tape-height)*.10)) rotateZ(calc(-3.2deg*var(--open))) rotateX(calc(-.25deg - var(--open)*1.5deg)) rotateY(calc(-2deg - var(--open)*81deg)); }
   .box-face { position:absolute; top:0; height:100%; overflow:hidden; background-color:var(--stock); border:1px solid #272216; color:var(--ink);
@@ -189,16 +232,6 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
   .book-folio { font:650 calc(var(--tape-height)*.033)/1 var(--mono); letter-spacing:.03em; border:1px solid color-mix(in srgb,currentColor 60%,transparent); padding:.16em .34em; }
   /* The physical trim and spine lettering belong to each publication series. */
   .tape-box { top:var(--trim,0%); height:calc(100% - var(--trim,0%)); }
-  [data-imprint="model notes"] { --trim:4%; }
-  [data-imprint="model notes"] .spine b { font-family:"Baskerville",var(--serif); font-style:italic; font-weight:600; letter-spacing:-.055em; }
-  [data-imprint="model notes"] .spine-code { border-block:0; width:20%; height:auto; aspect-ratio:1; border:1px solid; border-radius:50%; }
-  [data-imprint="model notes"] .spine-code::before { border-radius:50%; width:2px; height:2px; }
-  [data-imprint="openvla"] { --trim:2%; }
-  [data-imprint="openvla"] .spine-code { width:52%; height:37%; border:0; background:repeating-linear-gradient(-58deg,transparent 0 3px,currentColor 3px 4px); }
-  [data-imprint="openvla"] .spine-code::before { display:none; }
-  [data-imprint="engineering"] { --trim:6%; }
-  [data-imprint="engineering"] .spine b { font-family:var(--mono); font-size:calc(var(--tape-height)*.069); letter-spacing:-.045em; font-weight:550; }
-  [data-imprint="engineering"] .book-folio, [data-imprint="openvla"] .book-folio { color:var(--stock); background:var(--ink); }
   [data-tape-link="atlas"] .spine b,[data-tape-link="radar"] .spine b { font-family:var(--serif); font-weight:500; letter-spacing:-.035em; }
   [data-tape-link="atlas"] .spine-code { width:9px; height:9px; border:1px solid currentColor; transform:rotate(45deg); }
   [data-tape-link="radar"] { --trim:3%; }
@@ -235,20 +268,50 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
   .page-edge { top:1px; left:calc(var(--spine)/-2); width:var(--spine); height:calc(100% - 2px); transform:rotateY(180deg) translateZ(calc(var(--cover)/2 - 2px)); }
   .sleeve-gloss { position:absolute; inset:-30% -45%; z-index:2; pointer-events:none;
     background:linear-gradient(110deg,transparent 34%,#fff7dd2a 49%,#fffbe91a 52%,transparent 62%);
-    opacity:0; transform:translateX(var(--gloss-offset,0%)); transition:transform 160ms ease-out,opacity 160ms ease-out; }
-  .tape[data-aimed] .sleeve-gloss { opacity:.78; }
-  .shelf-controls { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(0,3fr) minmax(7rem,1fr); align-items:center;
-    gap:1rem; width:min(100%,75rem); margin-inline:auto; padding-block:clamp(.85rem,1.8vw,1.4rem); border-top:1px solid var(--line); position:relative; z-index:3; }
+    opacity:0; transform:translateX(0%); transition:transform 160ms ease-out,opacity 160ms ease-out; }
+  .sleeve-gloss[data-aimed] { opacity:.78; }
+  /* The ribbon moves in the page block's own coordinate system. */
+  .ribbon-edge {
+    display:none; position:absolute; left:calc(var(--cover)/-2); width:var(--cover); top:99.6%;
+    height:clamp(1.5rem,calc(var(--tape-height) * .105),2.45rem); pointer-events:none;
+    transform:rotateY(90deg) translateZ(calc(var(--spine) * .34)); backface-visibility:hidden;
+  }
+  .tape[data-marked] .ribbon-edge { display:block; }
+  .ribbon-edge::before {
+    content:""; position:absolute; top:0; left:73%; width:44px; height:40px; translate:-50% 0; cursor:pointer;
+  }
+  .ribbon-edge::after {
+    content:""; position:absolute; left:69%; top:0; height:90%; width:8%; min-width:12px;
+    background:linear-gradient(#160c0470,transparent 30%),repeating-linear-gradient(0deg,#210e0017 0 1px,transparent 1px 2px),
+      linear-gradient(90deg,#862e16,#cd5b32 9%,#f7c578 12%,#ae3820 18%,#d05026 78%,#f7c578 87%,#91321e 96%);
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%); transform:rotate(-5deg);
+    transform-origin:top; cursor:pointer;
+  }
+  .tape-shelf:not([data-travelling]) .tape[data-active] .ribbon-edge::before { pointer-events:auto; }
+  .ribbon-edge:hover::after, .tape-shelf:has(.shelf-resume:is(:hover,:focus-visible)) .tape[data-active] .ribbon-edge::after {
+    transform:rotate(2deg) scaleY(1.18);
+  }
+  @media(prefers-reduced-motion:no-preference) { .ribbon-edge::after { transition:transform .24s ease-out; } }
+  .shelf-controls { display:grid; grid-template-columns:minmax(max-content,1fr) minmax(0,3fr) minmax(7rem,1fr); align-items:center;
+    gap:1rem; width:100%; margin-inline:auto; padding-block:clamp(.85rem,1.8vw,1.4rem); border-top:1px solid var(--line); position:relative; z-index:3; }
   .shelf-status { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-  .shelf-turn { display:flex; gap:.45rem; }
-  .shelf-arrow { display:grid; place-items:center; width:43px; height:43px; padding:0; border:1px solid color-mix(in srgb,var(--text) 47%,transparent); border-radius:50%;
+  .shelf-turn { display:flex; align-items:center; gap:.45rem; }
+  .shelf-arrow { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid color-mix(in srgb,var(--text) 47%,transparent); border-radius:50%;
     background:transparent; color:var(--text); cursor:pointer; }
   .shelf-arrow svg { width:21px; stroke:currentColor; stroke-width:1.3; }
-  .shelf-arrow:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
-  .shelf-caption { display:grid; justify-items:center; min-width:0; }
+  .shelf-arrow[hidden] { display:none; }
+  .shelf-arrow:hover, .shelf-arrow[aria-pressed="true"] { border-color:var(--edition-accent); color:var(--bg); background:var(--edition-accent); }
+  @media(prefers-reduced-motion:no-preference) {
+    .shelf-arrow { transition:background .18s,color .18s,border-color .18s; }
+    .shelf-caption-title svg { transition:transform .24s ease-out; }
+    .shelf-caption-link:is(:hover,:focus-visible) svg { transform:translate(2px,-2px); }
+  }
+  .shelf-caption { display:flex; justify-content:center; align-items:center; gap:1.2rem; min-width:0; }
+  .shelf-resume:not([hidden]) { display:inline-flex; flex:none; align-items:center; gap:.45rem; min-height:44px;
+    color:var(--edition-accent); font:600 .86rem/1.35 var(--sans); --bookmark-paper:currentColor; --bookmark-ink:currentColor; }
+  .shelf-resume:is(:hover,:focus-visible) .bookmark-ribbon { transform:translateY(-3px); }
   .shelf-caption-link { display:flex; align-items:center; flex-direction:column; justify-content:center; min-height:44px; color:var(--text); text-decoration:none; text-align:center; }
-  .shelf-caption-label { color:var(--shelf-blue); font:650 clamp(.58rem,1.05vw,.69rem)/1.4 var(--mono); letter-spacing:.1em; }
-  .shelf-caption-title { display:flex; align-items:baseline; justify-content:center; gap:.36em; margin-top:.23em; font:600 clamp(1.4rem,2.25vw,2.1rem)/1.3 var(--serif); letter-spacing:-.03em; }
+  .shelf-caption-title { display:flex; align-items:baseline; justify-content:center; gap:.36em; font:600 clamp(1.4rem,2.25vw,2.1rem)/1.3 var(--serif); letter-spacing:-.03em; }
   .shelf-caption-title svg { flex:none; width:.47em; height:.47em; stroke:var(--shelf-blue); stroke-width:1.65; }
   .shelf-caption-link:hover { color:var(--shelf-blue); }
   .shelf-directory { position:relative; justify-self:end; }
@@ -256,7 +319,7 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
     font:630 .82rem/1 var(--sans); cursor:pointer; list-style:none; white-space:nowrap; }
   .shelf-directory summary::-webkit-details-marker { display:none; }
   .shelf-directory summary svg { width:1.25em; height:1.25em; }
-  .shelf-directory summary span { color:var(--accent); font:500 .72rem/1 var(--mono); }
+  .shelf-directory summary span { color:var(--edition-accent); font:500 .78rem/1 var(--mono); }
   .shelf-directory[open] summary,.shelf-directory summary:hover { color:var(--accent); }
   .directory-panel { position:absolute; bottom:calc(100% + .6rem); right:0; width:min(24rem,calc(100vw - 2rem)); background:var(--bg-elevated); color:var(--text); border:1px solid var(--line);
     padding:.75rem; border-radius:5px; box-shadow:0 8px 35px #17110730; }
@@ -277,15 +340,22 @@ const kinds = { atlas: "图谱", radar: "雷达" } as const;
   .directory-empty { padding:.5rem; }
   @media(max-width:760px) {
     .tape-shelf { --step:calc(var(--spine) + clamp(11px,2.8vw,17px)); --tape-height:clamp(227px,39vw,285px); --spine:calc(var(--tape-height)*.13); --cover:calc(var(--tape-height)*.64); }
-    .library-heading { margin-inline:var(--page-gutter); padding-top:1.4rem; gap:.5rem 1rem; }
+    .library-heading { margin-inline:var(--page-gutter); padding-block:1.4rem .9rem; gap:.5rem 1rem; }
     .shelf-bookmarks { gap:0 .22rem; }
     .shelf-bookmarks a { padding-inline:.37rem; gap:.32rem; font-size:.8rem; }
     .shelf-bookmarks a:first-child { padding-left:0; }
     .shelf-bookmarks a::after { inset-inline:.37rem; }
     .shelf-bookmarks a:first-child::after { left:0; }
     .shelf-stage { height:calc(var(--tape-height) + 5.3rem); }
+    .shelf-landscape { inset-inline:var(--page-gutter); }
     .shelf-controls { width:calc(100% - 2 * var(--page-gutter, 1rem)); }
     .spine b { font-size:min(calc(var(--tape-height)*.083),calc(var(--tape-height)*.89/var(--letters))); }
+  }
+  @media(max-width:700px) {
+    .shelf-stage { --shelf-offset:clamp(1.85rem,7vw,2.8rem); height:calc(var(--tape-height) + clamp(9.6rem,36vw,12rem)); }
+    .shelf-landscape { --art-position:center top; bottom:17%; }
+    .shelf-bookmarks { width:100%; justify-content:space-between; }
+    .shelf-bookmarks a { font-size:.875rem; }
   }
   @media(max-width:540px) {
     .shelf-controls { grid-template-columns:1fr auto; grid-template-areas:"caption caption" "turn directory"; row-gap:.55rem; }

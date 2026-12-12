@@ -24,8 +24,10 @@
   "homepage": "https://txtxxx.github.io",
   "dependencies": {
     "astro": "^6.1.5",
+    "js-yaml": "^4.1.1",
     "katex": "^0.16.45",
     "marked": "^18.0.11",
+    "photoswipe": "5.4.4",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "remark-math": "^6.0.0",

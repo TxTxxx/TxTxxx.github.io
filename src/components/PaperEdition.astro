@@ -1,10 +1,17 @@
 ---
-import "katex/dist/katex.min.css";
-import { render, type CollectionEntry } from "astro:content";
+import "../styles/radar.css";
+import type { CollectionEntry } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import PaperArchive from "./PaperArchive.astro";
-import BookJacket from "./BookJacket.astro";
+import { issueReadings } from "../lib/radar-issue";
 import { getSpecialVolume } from "../data/tapes";
+import BookJacket from "./BookJacket.astro";
+import MathStyles from "./MathStyles.astro";
+import PaperArchive from "./PaperArchive.astro";
+import ReadingHeader from "./ReadingHeader.astro";
+import ReadingLightbox from "./ReadingLightbox.astro";
+import RadarDial from "./RadarDial.astro";
+import RadarPreview from "./RadarPreview.astro";
+import RadarFigures from "./RadarFigures.astro";
 
 interface Props {
   edition: CollectionEntry<"paperRadar">;
@@ -13,12 +20,12 @@ interface Props {
 }
 
 const { edition, allEditions, isLatest = false } = Astro.props;
-const { Content } = await render(edition);
 const volume = getSpecialVolume("radar");
 const editionDate = edition.data.date.toISOString().slice(0, 10);
-const [year, month, day] = editionDate.split("-");
-const issueTitle = edition.data.title === `论文收录 · ${editionDate}` ? edition.data.focus : edition.data.title;
-const usesStructuredPapers = !/<section\s+class="paper-brief/.test(edition.body || "");
+const [, month, day] = editionDate.split("-");
+const issueLabel = `${Number(month)} 月 ${Number(day)} 日刊`;
+const papers = await issueReadings(edition);
+const path = `/papers/${edition.id}/`;
 ---
 
 <BaseLayout
@@ -26,282 +33,208 @@ const usesStructuredPapers = !/<section\s+class="paper-brief/.test(edition.body 
   description={edition.data.summary}
   pathname="/papers"
   hasBookCover
-  canonicalPath={isLatest ? "/papers/" : `/papers/${edition.id}/`}
+  canonicalPath={isLatest ? "/papers/" : path}
 >
-  <section class="edition-hero">
-    <a class="tape-return" href="/?tape=radar">← 返回书架</a>
-    <div class="edition-masthead">
-      <div class="issue-jacket" id="edition-cover" data-motion-book={volume.slug} aria-hidden="true"><BookJacket volume={volume} /></div>
-      <div class="masthead-title">
-        <span class="masthead-label">{isLatest ? "最新一期" : "历史收录"}</span>
-        <h1 lang="en">Paper <em>Radar</em></h1>
-      </div>
-      <time datetime={editionDate} class="date-stamp">
-        <span>{year} / {month}</span><b>{day}</b>
-      </time>
-    </div>
-    <div class="edition-identity">
-      <h2>{issueTitle}</h2>
-      <p>{edition.data.summary}</p>
-    </div>
-  </section>
-
-  <PaperArchive editions={allEditions} currentId={edition.id} />
-
-  {usesStructuredPapers && Boolean(edition.data.papers?.length) && (
-    <nav class="issue-index" aria-label="本期论文目录">
-      <h2>本期目录 <span>{edition.data.paper_count} 篇</span></h2>
-      <ol>
-        {edition.data.papers?.map((paper, index) => <li><a href={`#paper-${index + 1}`}>{paper.short_title || paper.title}</a></li>)}
-      </ol>
+  <MathStyles slot="head" html={edition.rendered?.html} />
+  <span slot="brand-mark" class="issue-jacket" id="edition-cover" data-motion-book={volume.slug} aria-hidden="true">
+    <BookJacket volume={volume} />
+  </span>
+  <Fragment slot="reading-header">
+    <nav class="radar-library" aria-label="Paper Radar">
+      {!isLatest && allEditions[0].id !== edition.id && <a href="/papers/">最新一期</a>}
+      <a href="/papers/figures/" data-figure-index>按图找论文</a>
     </nav>
-  )}
-
-  <article class="edition-copy">
-    <Content />
-    {usesStructuredPapers && edition.data.papers?.map((paper, index) => (
-      <section class="paper-brief" id={`paper-${index + 1}`}>
-        <div class="paper-kicker">{paper.tags.join(" · ")}</div>
-        <h3><a href={paper.url} target="_blank" rel="noreferrer">{paper.title} ↗</a></h3>
-        {paper.publication && <p class="paper-byline">{paper.publication}</p>}
-        <p class="editorial-take">{paper.summary}</p>
-        {paper.guide_url && <p class="deep-dive-link"><a href={paper.guide_url}>阅读论文导读 →</a></p>}
-        {paper.code_url && <p><a href={paper.code_url} target="_blank" rel="noreferrer">代码 ↗</a></p>}
-        {(paper.note || paper.reading_status) && <div class="reading-decision">
-          {paper.reading_status && <strong>{paper.reading_status}</strong>}
-          {paper.note && <span>{paper.note}</span>}
-        </div>}
-      </section>
-    ))}
-  </article>
-
-  {edition.data.paper_count > 1 && edition.data.best_first && <footer class="best-first">
-    <span>本期建议先读</span>
-    <strong>{edition.data.best_first}</strong>
-  </footer>}
+    <ReadingHeader title="Paper Radar" edition={issueLabel} stock={volume.stock} volume="radar" path={path} />
+  </Fragment>
+  <Fragment slot="before-paint"><script src="../lib/paper-archive.ts"></script></Fragment>
+  <div class="radar-issue" data-observatory data-issue-path={path}>
+    <RadarDial editions={allEditions} currentId={edition.id} />
+    <div class="issue-body" id="issue" data-reader-start data-single={papers.length === 1 || undefined}>
+      <RadarPreview />
+      <nav class="paper-select" aria-label="本期论文">
+        {papers.map((paper, index) => (
+          <a href={`#paper-${index + 1}`} data-paper-select aria-label={paper.short_title || paper.title}
+             aria-current={index === 0 ? "location" : undefined}>
+            {papers.length > 1 && <small>{String(index + 1).padStart(2, "0")}</small>}
+            <span>{paper.label}</span>
+          </a>
+        ))}
+      </nav>
+      <article class="edition-copy" data-reading-images>
+        {papers.map((paper, index) => (
+          <section class="paper-brief" id={`paper-${index + 1}`} data-reader-chapter={paper.short_title || paper.title}>
+            <div class="paper-title">
+              <h2 id={index === 0 ? "reading-title" : undefined}>
+                <a href={paper.url} target="_blank" rel="noreferrer">{paper.headline}</a>
+              </h2>
+              {paper.headline !== paper.title && <a class="original" lang="en" href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a>}
+              {paper.publication && <p class="publication">{paper.publication}</p>}
+            </div>
+            <div class="paper-text">
+              <p class="take">{paper.summary}</p>
+              <nav class="sources" aria-label={`${paper.label} 相关链接`}>
+                <a class="primary" href={paper.source} target="_blank" rel="noreferrer">读原文 ↗</a>
+                {paper.project && paper.project !== paper.code_url && paper.project !== paper.source &&
+                  <a href={paper.project} target="_blank" rel="noreferrer">项目 ↗</a>}
+                {paper.code_url && <a href={paper.code_url} target="_blank" rel="noreferrer">代码 ↗</a>}
+                {paper.atlas && <a href={paper.atlas}>Atlas →</a>}
+                {paper.facts.map(fact =>
+                  <a class="pdf-page" href={fact.href} target="_blank" rel="noreferrer" title={`PDF 第 ${fact.href.split("#page=")[1]} 页`}>{fact.label} ↗</a>
+                )}
+              </nav>
+              {paper.reading_status && <p class="reading-note">{paper.reading_status}</p>}
+              {paper.note && <p class="reading-note">{paper.note}</p>}
+            </div>
+            {paper.figures.length > 0 && <RadarFigures figures={paper.figures} source={paper.source} />}
+            {paper.notes && <details class="notes">
+              <summary>原始记录</summary>
+              <div set:html={paper.notes} />
+            </details>}
+          </section>
+        ))}
+        {!papers.length && <p id="reading-title">{edition.data.summary}</p>}
+      </article>
+    </div>
+    <PaperArchive editions={allEditions} currentId={edition.id} />
+  </div>
+  <ReadingLightbox />
 </BaseLayout>
 
+<script>
+  const reader = document.querySelector<HTMLElement>(".issue-body")!;
+  const picks = [...reader.querySelectorAll<HTMLAnchorElement>("[data-paper-select]")];
+  const papers = [...reader.querySelectorAll<HTMLElement>(".paper-brief")];
+  const indexLink = document.querySelector<HTMLAnchorElement>("[data-figure-index]")!;
+  function syncIndex() {
+    const active = reader.querySelector<HTMLAnchorElement>(".paper-brief:not([hidden]) .caption:not([hidden]) .figure-label");
+    indexLink.href = active?.href || "/papers/figures/";
+  }
+  document.addEventListener("radar-figure-change", syncIndex);
+
+  function activate() {
+    const index = Math.max(0, papers.findIndex(paper => "#" + paper.id === location.hash));
+    papers.forEach((paper, i) => {
+      paper.hidden = i !== index;
+      if (i === index) picks[i].setAttribute("aria-current", "location");
+      else picks[i].removeAttribute("aria-current");
+    });
+    syncIndex();
+    reader.dispatchEvent(new CustomEvent("paper-change", {bubbles:true, detail:index}));
+  }
+
+  if (papers.length > 1) {
+    // The issue titles can wrap across several lines. A deep link must
+    // leave all of them accessible below the sticky book header.
+    const menu = reader.querySelector<HTMLElement>(".paper-select")!;
+    const measureMenu = () => reader.style.setProperty("--menu-height", menu.offsetHeight + "px");
+    measureMenu();
+    new ResizeObserver(measureMenu).observe(menu);
+    activate();
+    for (const pick of picks) {
+      pick.addEventListener("click", event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const url = new URL(location.href);
+        if (url.hash === pick.hash) return;
+        url.hash = pick.hash;
+        url.searchParams.delete("figure");
+        // Keep the dial, reading position and open archive in place while tuning.
+        history.pushState(history.state, "", url);
+        activate();
+      });
+    }
+    window.addEventListener("popstate", activate);
+    window.addEventListener("hashchange", activate);
+    window.addEventListener("pageshow", activate);
+  } else {
+    syncIndex();
+    window.addEventListener("popstate", syncIndex);
+    window.addEventListener("pageshow", syncIndex);
+  }
+</script>
+
 <style>
-  .issue-jacket { flex:none; width:clamp(4.3rem,9.5vw,8rem); aspect-ratio:.68; transform:rotate(-3.5deg); box-shadow:2px 4px 0 #45352525; }
-  .masthead-title { flex:1; min-width:0; }
-  .edition-hero { --accent:var(--seal); }
-  @media (max-width:560px){ .issue-jacket {width:3.3rem;} .edition-masthead {column-gap:.8rem;} }
-  .edition-hero, .edition-copy, .issue-index { max-width: 66rem; margin-inline: auto; }
-  .tape-return { display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: .6rem; color: var(--accent); font-size: .88rem; }
-  .tape-return:hover { text-decoration: underline; text-underline-offset: .25em; }
-  .edition-masthead { display: flex; justify-content: space-between; align-items: center; gap: 1.2rem; padding: 0 0 clamp(1.15rem, 3vw, 2rem); border-bottom: 3px double var(--text); }
-  .masthead-label { display: inline-flex; color: var(--seal); font: 650 .82rem/1.45 var(--sans); }
-  .edition-masthead h1 { margin: .4rem 0 0; color: var(--text); font: 700 clamp(2.6rem, 8.5vw, 7.3rem)/.98 var(--sans); letter-spacing: -.08em; }
-  .edition-masthead h1 em { color: var(--accent); font: italic 500 1.08em/1 Georgia, var(--serif); letter-spacing: -.065em; }
-  .date-stamp { flex-shrink: 0; display: grid; text-align: center; width: clamp(5.25rem, 12vw, 8.75rem); border: 1px solid var(--text); box-shadow: 3px 3px 0 var(--surface-subtle); background: var(--bg-elevated); font-variant-numeric: tabular-nums; }
-  .date-stamp span { border-bottom: 1px solid var(--text); padding: .3rem .15rem; color: var(--muted); font: 600 clamp(.72rem, 1.2vw, .9rem)/1.25 var(--mono); }
-  .date-stamp b { padding: .2rem .2rem .45rem; color: var(--accent); font: 500 clamp(2.45rem, 6vw, 4.7rem)/.98 var(--serif); letter-spacing: -.06em; }
-  .edition-identity { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: baseline; gap: .75rem clamp(2rem, 6vw, 5rem); padding-top: clamp(1.2rem, 2.6vw, 2.15rem); }
-  .edition-identity h2 { margin: 0; font: 650 clamp(1.55rem, 3.3vw, 2.75rem)/1.3 var(--serif); letter-spacing: -.04em; text-wrap: pretty; overflow-wrap: anywhere; }
-  .edition-identity p { margin: 0; color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.1rem); line-height: 1.75; }
-  .issue-index { display: grid; grid-template-columns: minmax(8rem, .32fr) minmax(0, 1fr); gap: .4rem clamp(2rem, 6vw, 5rem); border-block: 1px solid var(--line); background: var(--bg-elevated); padding: 1rem clamp(1rem, 2.4vw, 1.7rem); }
-  .issue-index h2 { margin: .3rem 0; color: var(--text); font: 650 1rem/1.55 var(--sans); }
-  .issue-index h2 span { display: block; color: var(--muted); font: .8rem/1.8 var(--mono); }
-  .issue-index ol { margin: 0; padding-left: 1.55rem; list-style: decimal-leading-zero; }
-  .issue-index li { padding-left: .3rem; }
-  .issue-index li::marker { font: .78rem var(--mono); color: var(--accent); }
-  .issue-index a { display: inline-block; padding: .45rem 0; line-height: 1.5; color: var(--accent); }
-  .issue-index a:hover { text-decoration: underline; text-underline-offset: .22em; }
-  .edition-copy { padding-top: .5rem; }
-  .edition-copy :global(.opening-note) {
-    max-width: 46rem;
-    margin: 0 0 2.25rem;
-    padding: .15rem 0 .15rem 1.1rem;
-    border-left: 2px solid var(--accent);
-    color: var(--muted);
-    font-size: 1.05rem;
-    line-height: 1.75;
+  .radar-issue {
+    min-height:calc(100svh - 3.95rem);
+    padding-bottom:1.4rem;
   }
-
-  .edition-copy :global(.slot-intro) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 1rem;
-    align-items: baseline;
-    margin: 3.4rem 0 1.1rem;
+  .issue-body { width:var(--content-width); margin:auto; position:relative; padding:0 0 clamp(1.25rem,2.45vw,2.5rem); }
+  /* Keep the title strip in place when a short text replaces an illustrated paper. */
+  .issue-body:not([data-single]) { min-height:calc(100svh - 10rem); }
+  .issue-body:not([data-single]) .paper-brief { scroll-margin-top:calc(5rem + var(--menu-height, 3rem)); }
+  .issue-body[data-previewing] { display:grid; grid-template-columns:minmax(0,1fr); }
+  .issue-body[data-previewing] .paper-select { grid-area:1 / 1; }
+  .issue-body[data-previewing] .edition-copy { grid-area:2 / 1; }
+  .issue-body[data-previewing] :is(.paper-select, .edition-copy) { visibility:hidden; pointer-events:none; }
+  .paper-select { display:flex; flex-wrap:wrap; gap:.25rem clamp(1.25rem,2.6vw,2.5rem); align-items:baseline; }
+  .paper-select a {
+    display:flex; align-items:baseline; gap:.55rem; min-height:2.75rem;
+    font:400 clamp(1.75rem,4.1vw,3.9rem)/1.13 "Baskerville",var(--serif);
+    color:var(--muted); letter-spacing:-.045em; overflow-wrap:anywhere;
   }
-
-  .edition-copy :global(.slot-intro span) {
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    letter-spacing: 0.08em;
+  .paper-select small { font:500 .8rem/1.3 var(--mono); letter-spacing:.04em; align-self:center; }
+  .paper-select a[aria-current] { color:var(--text); }
+  .paper-select a[aria-current] small, .paper-select a:hover { color:var(--accent); }
+  .paper-select a:not([aria-current]) { opacity:.78; }
+  .paper-select a:hover { opacity:1; }
+  .paper-select:has(> :nth-child(3)) a { font-size:clamp(1.55rem,3.2vw,2.9rem); }
+  .paper-select a span::after { content:"."; color:var(--accent); visibility:hidden; }
+  .paper-select a[aria-current] span::after { visibility:inherit; }
+  .paper-brief[hidden] { display:none; }
+  .paper-brief {
+    display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+    grid-template-areas:"title text" "notes notes";
+    align-items:start; gap:0 clamp(2rem,6vw,6rem);
+    scroll-margin-top:clamp(8.1rem,13vw,11rem);
+    padding-top:1.1rem; overflow-wrap:anywhere;
   }
-
-  .edition-copy :global(.slot-intro h2) {
-    margin: 0;
-    font: 500 clamp(1.8rem, 3.4vw, 2.75rem)/1.23 var(--serif);
-    letter-spacing: -.025em;
+  .paper-title { grid-area:title; }
+  .paper-title h2 { margin:0; font:550 clamp(1.38rem,2.05vw,2.12rem)/1.38 var(--serif); letter-spacing:-.02em; text-wrap:balance; }
+  .original { display:block; margin-top:.62rem; font:italic 400 clamp(1.06rem,1.45vw,1.37rem)/1.34 var(--serif); color:#dee1cf; text-wrap:pretty; }
+  .publication { margin:.85rem 0 0; font-size:.83rem; color:var(--muted); line-height:1.65; }
+  .paper-text { grid-area:text; }
+  .take { margin:0; font:400 clamp(1.02rem,1.28vw,1.15rem)/1.9 var(--sans); text-wrap:pretty; color:#e2e9df; }
+  .sources { display:flex; gap:.2rem clamp(1rem,1.55vw,1.65rem); flex-wrap:wrap; margin-top:.9rem; }
+  .sources a { display:flex; align-items:center; min-height:2.6rem; color:var(--muted); font-size:.93rem; }
+  .sources .primary { color:var(--accent); font-weight:600; }
+  .sources .pdf-page { font:500 .85rem/1.5 var(--mono); }
+  .sources a:hover,.paper-title a:hover { color:var(--accent); text-decoration:underline; text-underline-offset:.25em; }
+  .reading-note { color:var(--muted); font-size:.92rem; margin-top:.5rem; }
+  .paper-brief:has(> [data-radar-figures]) {
+    grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);
+    grid-template-areas:"title plate" "text plate" "notes notes";
+    grid-template-rows:auto 1fr auto;
   }
-
-  .edition-copy :global(.slot-intro p) {
-    grid-column: 2;
-    margin: -0.5rem 0 0;
-    color: var(--muted);
+  .paper-brief:has(> [data-radar-figures]) .paper-text { margin-top:1.15rem; }
+  .paper-brief > :global([data-radar-figures]) { grid-area:plate; margin-top:0; }
+  @media(min-width:821px) {
+    [data-single]:has([data-radar-figures]) .paper-select { max-width:54%; }
+    [data-single] .paper-brief > :global([data-radar-figures]) { margin-top:-3.25rem; }
   }
-
-  .edition-copy :global(.paper-brief) {
-    padding: clamp(1.35rem, 2.8vw, 2.2rem) 0;
-    overflow-wrap: anywhere;
+  .notes { grid-area:notes; margin-top:1rem; border-top:1px solid var(--line); font-size:.95rem; line-height:1.85; }
+  .notes summary { width:fit-content; padding:.6rem 0; cursor:pointer; color:var(--muted); font-size:.87rem; }
+  .notes > div { max-width:50rem; margin-inline:auto; }
+  .notes :global(a) { color:var(--accent); text-decoration:underline; text-underline-offset:.18em; }
+  .notes :global(h4) { margin-bottom:.4rem; font-size:1.1rem; }
+  .notes :global(.reading-decision) { color:var(--muted); display:flex; flex-wrap:wrap; gap:.6rem; }
+  @media(prefers-reduced-motion:no-preference) {
+    .paper-select a { transition:opacity .25s,color .25s; }
+    .paper-brief:not([hidden]) { animation:tune-in .34s ease-out; }
+    @keyframes tune-in { from { opacity:.32; translate:0 5px; } }
   }
-  .edition-copy :global(.paper-brief + .paper-brief),
-  .edition-copy :global(.slot-intro + .paper-brief) { border-top: 1px solid var(--line); }
-  .edition-copy :global(.paper-brief > :last-child) { margin-bottom: 0; }
-
-  .edition-copy :global(.paper-kicker) {
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .edition-copy :global(.paper-brief h3) {
-    margin: 0.5rem 0 0.65rem;
-    font-family: var(--serif);
-    font-size: clamp(1.55rem, 3.3vw, 2.45rem);
-    font-weight: 500;
-    overflow-wrap: anywhere;
-    line-height: 1.24;
-    letter-spacing: -.025em;
-  }
-
-  .edition-copy :global(.paper-brief h3 a:hover) {
-    color: var(--accent);
-  }
-
-  .edition-copy :global(.paper-byline) {
-    margin: 0 0 1.5rem;
-    color: var(--muted);
-    line-height: 1.65;
-  }
-
-  .edition-copy :global(.editorial-take) {
-    margin: 0 0 1.5rem;
-    max-width: 49rem;
-    font-size: 1.04rem;
-    line-height: 1.85;
-  }
-
-  .edition-copy :global(p a) {
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: .22em;
-  }
-
-  .edition-copy :global(.deep-dive-link) {
-    margin: -0.35rem 0 1.5rem;
-  }
-
-  .edition-copy :global(.deep-dive-link a) {
-    display: inline-block;
-    padding: .4rem 0;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: .28em;
-    font-weight: 600;
-  }
-  .edition-copy :global(.deep-dive-link a:hover) { color: var(--text); }
-
-  .edition-copy :global(.brief-grid) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.2rem 1.5rem;
-  }
-
-  .edition-copy :global(.brief-grid h4) {
-    margin: 0 0 0.35rem;
-    color: var(--muted);
-    font-family: var(--sans);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .edition-copy :global(.brief-grid p) {
-    margin: 0;
-    line-height: 1.7;
-  }
-
-  .edition-copy :global(.reading-decision) {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .edition-copy :global(.reading-decision strong) {
-    font-weight: 600;
-    color: var(--accent);
-  }
-
-  .edition-copy :global(.empty-note) {
-    margin: .75rem 0 0;
-    padding: .45rem 0;
-    color: var(--muted);
-    line-height: 1.7;
-  }
-
-  .best-first {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 1rem;
-    align-items: baseline;
-    max-width: 66rem;
-    margin: 2.5rem auto 0;
-    padding: 1.35rem 0;
-    border-block: 1px solid var(--line);
-    overflow-wrap: anywhere;
-  }
-
-  .best-first strong {
-    font: 500 clamp(1.2rem, 2.4vw, 1.65rem)/1.45 var(--serif);
-  }
-
-  .best-first span {
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  @media (max-width: 760px) {
-    .edition-identity,
-    .edition-copy :global(.brief-grid) {
-      grid-template-columns: 1fr;
+  @media(max-width:820px) {
+    .paper-brief, .paper-brief:has(> [data-radar-figures]) {
+      grid-template-columns:minmax(0,1fr);
+      grid-template-areas:"title" "text" "plate" "notes";
     }
-
-    .issue-index { grid-template-columns: 1fr; }
-    .issue-index h2 span { display: inline; margin-inline-start: .4rem; }
-
-    .edition-copy :global(.slot-intro) {
-      grid-template-columns: 1fr;
-      gap: 0.35rem;
-    }
-
-    .edition-copy :global(.slot-intro p) {
-      grid-column: 1;
-      margin: 0;
-    }
-
-    .best-first {
-      grid-template-columns: 1fr;
-    }
+    .paper-brief .paper-text { margin-top:1rem; }
+    .paper-brief > :global([data-radar-figures]) { margin-top:1rem; }
   }
-  @media (max-width: 460px) {
-    .edition-masthead { gap: .6rem; }
-    .edition-masthead h1 { font-size: clamp(2rem, 9vw, 2.5rem); }
-    .date-stamp { width: 4.75rem; }
+  @media(max-width:600px) {
+    .paper-brief { padding-top:.6rem; }
+    .paper-select a { font-size:clamp(1.55rem,7.7vw,2.25rem); align-items:center; min-height:2.9rem; }
+    .paper-select a small { font-size:.68rem; }
+    .sources { margin-top:.5rem; }
+    .sources a { font-size:.86rem; }
   }
 </style>

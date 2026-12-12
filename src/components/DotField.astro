@@ -1,0 +1,168 @@
+<div class="dot-field" data-dot-field aria-hidden="true">
+  <canvas></canvas>
+</div>
+
+<style>
+  :global(body.site-root) { isolation: isolate; }
+  .dot-field {
+    --dot-pitch: 18px;
+    --dot-ink: #747163;
+    --dot-rail: max(var(--page-gutter), calc((100% - var(--max-width)) / 2));
+    --dot-crown: 12rem;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(circle, var(--dot-ink) .85px, transparent 1.3px);
+    background-size: var(--dot-pitch) var(--dot-pitch);
+    mask-image:
+      linear-gradient(to right, #0008, transparent var(--dot-rail), transparent calc(100% - var(--dot-rail)), #0008),
+      linear-gradient(to bottom, #0009, #0006 57%, transparent);
+    mask-size: 100% 100%, 100% var(--dot-crown);
+    mask-position: 0 0, 0 var(--dot-offset, 0px);
+    mask-repeat: no-repeat;
+  }
+  :global(html[data-theme="dark"]) .dot-field { --dot-ink: #aca89b; }
+  .dot-field::before {
+    content: "";
+    position: absolute;
+    width: var(--dot-rail);
+    height: var(--dot-crown);
+    visibility: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  @media (forced-colors: active), print { .dot-field { display: none; } }
+</style>
+
+<script>
+  const field = document.querySelector<HTMLElement>('[data-dot-field]');
+  if (field && matchMedia("(any-pointer:fine)").matches) enableRipples(field);
+
+  function enableRipples(field: HTMLElement) {
+    const canvas = field.querySelector('canvas')!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const context = ctx;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const pitch = parseFloat(getComputedStyle(field).getPropertyValue('--dot-pitch'));
+    const duration = 600;
+    const radius = 120;
+    type Wake = { x: number; y: number; time: number };
+    let wakes: Wake[] = [];
+    let frame = 0;
+    let erase = '';
+    let ink = '';
+    let lastOffset = -1;
+    let crown = 0, rail = 0;
+    let dirty: DOMRect | undefined;
+
+    function updateInk() {
+      const style = getComputedStyle(field);
+      erase = style.getPropertyValue('--bg').trim();
+      ink = style.getPropertyValue('--dot-ink').trim();
+    }
+
+    function positionCrown() {
+      // The crown belongs to the document's opening; only the rails persist when reading.
+      const offset = Math.min(crown, Math.max(0, Math.round(scrollY)));
+      if (offset === lastOffset) return;
+      field.style.setProperty('--dot-offset', `-${offset}px`);
+      lastOffset = offset;
+    }
+
+    function clearPixels() {
+      if (dirty) context.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
+      dirty = undefined;
+    }
+
+    function clear() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      wakes = [];
+      clearPixels();
+    }
+
+    function resize() {
+      clear();
+      const mask = getComputedStyle(field, '::before');
+      rail = parseFloat(mask.width);
+      crown = parseFloat(mask.height);
+      // The CSS print needs no backing store until the first pointer wake.
+      canvas.width = canvas.height = 0;
+      positionCrown();
+    }
+
+    function paint(now: number) {
+      clearPixels();
+      wakes = wakes.filter(wake => now - wake.time < duration);
+      frame = 0;
+      if (!wakes.length) return;
+      const left = Math.max(0, Math.min(...wakes.map(w => w.x)) - radius);
+      const top = Math.max(0, Math.min(...wakes.map(w => w.y)) - radius);
+      const right = Math.min(innerWidth, Math.max(...wakes.map(w => w.x)) + radius);
+      const bottom = Math.min(innerHeight, Math.max(...wakes.map(w => w.y)) + radius);
+      dirty = new DOMRect(left - pitch, top - pitch, right - left + 2 * pitch, bottom - top + 2 * pitch);
+      const dots = new Path2D();
+      const origins = new Path2D();
+      for (let y = Math.floor(top / pitch) * pitch + pitch / 2; y <= bottom; y += pitch) {
+        for (let x = Math.floor(left / pitch) * pitch + pitch / 2; x <= right; x += pitch) {
+          let shiftX = 0, shiftY = 0;
+          for (const wake of wakes) {
+            const dx = x - wake.x, dy = y - wake.y;
+            const distance = Math.hypot(dx, dy);
+            if (distance >= radius || distance < .01) continue;
+            const age = Math.max(0, (now - wake.time) / duration);
+            const phase = (distance - 96 * age) / 30;
+            if (Math.abs(phase) >= 1) continue;
+            const push = 8 * (1 - age) * (.5 + .5 * Math.cos(phase * Math.PI));
+            shiftX += dx / distance * push;
+            shiftY += dy / distance * push;
+          }
+          const strength = Math.hypot(shiftX, shiftY);
+          if (strength < .25) continue;
+          const scale = Math.min(1, 9 / strength);
+          const px = x + shiftX * scale, py = y + shiftY * scale;
+          const size = 1 + Math.min(strength / 14, .65);
+          origins.rect(x - 2, y - 2, 4, 4);
+          dots.moveTo(px + size, py);
+          dots.arc(px, py, size, 0, 2 * Math.PI);
+        }
+      }
+      // The underlying CSS grid stays crisp at rest. Repaint just the displaced dots.
+      context.fillStyle = erase;
+      context.fill(origins);
+      context.fillStyle = ink;
+      context.fill(dots);
+      frame = requestAnimationFrame(paint);
+    }
+
+    function disturb(event: PointerEvent) {
+      if (reduced.matches || !event.isPrimary || event.pointerType === "touch") return;
+      const now = performance.now();
+      const last = wakes.at(-1);
+      if (last && (now - last.time < 48 || Math.hypot(event.clientX - last.x, event.clientY - last.y) < 12)) return;
+      // Ignore input in the text column once the opening has scrolled out of view.
+      if (event.clientY + scrollY > crown + radius &&
+        Math.min(event.clientX, innerWidth - event.clientX) > rail + radius) return;
+      if (!canvas.width) {
+        const pixelRatio = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(field.clientWidth * pixelRatio);
+        canvas.height = Math.round(field.clientHeight * pixelRatio);
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      }
+      wakes.push({ x: event.clientX, y: event.clientY, time: now });
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+
+    resize();
+    updateInk();
+    document.addEventListener('txtxx:themechange', updateInk);
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', positionCrown, { passive: true });
+    window.addEventListener('pointermove', disturb, { passive: true });
+    window.addEventListener('pointerdown', disturb, { passive: true });
+    window.addEventListener('pagehide', clear);
+    reduced.addEventListener('change', resize);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
+  }
+</script>

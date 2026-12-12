@@ -1,10 +1,16 @@
 ---
 import { getCollection } from "astro:content";
 import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { figureThumbnail } from "../../../lib/figure-thumbnail";
 
 const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
+const cards = await Promise.all(entries.map(async entry => ({
+  entry,
+  date: entry.data.date.toISOString().slice(0, 10),
+  image: entry.data.hero_image ? await figureThumbnail(entry.data.hero_image, [160, 384]) : null
+})));
 ---
 
 <BaseLayout
@@ -14,24 +20,24 @@ const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft
   canonicalPath="/papers/deep-dive/"
 >
   <header class="archive-hero">
-    <div class="index-top"><a href="/papers/">← 查看最新一期 Paper Radar</a><span>{entries.length} 篇导读</span></div>
+    <div class="index-top"><a href="/papers/">← 查看最新一期 Paper Radar</a><div class="index-tools"><span>{entries.length} 篇导读</span><a href="/papers/figures/">看图 →</a></div></div>
     <div class="archive-tab" lang="en">Paper Radar / Deep dives</div>
     <h1>论文导读归档</h1>
     <p>每期只展开一篇：方法图、关键实验、可信边界和原文阅读路线。</p>
   </header>
 
   <section class="deep-archive">
-    {entries.map((entry) => (
-      <a class="deep-card" href={`/papers/deep-dive/${entry.id}/`}>
+    {cards.map(({ entry, date, image }) => (
+      <a class="deep-card" data-reading-row id={`guide-${entry.id}`} href={`/papers/deep-dive/${entry.id}/`}>
         <div class="entry-date">
-          <time datetime={entry.data.date.toISOString().slice(0, 10)}>{entry.data.date.toISOString().slice(0, 10)}</time>
+          <time datetime={date}>{date}</time>
           <span>{entry.data.reading_time}</span>
         </div>
         <div class="entry-copy">
-          <h2>{entry.data.title}</h2>
+          <h2 data-row-title>{entry.data.title}</h2>
           <p>{entry.data.paper_title}</p>
         </div>
-        {entry.data.hero_image && <img src={entry.data.hero_image} alt={entry.data.hero_alt} loading="lazy" decoding="async" />}
+        {image && <img {...image} sizes="(max-width: 440px) 4.75rem, (max-width: 700px) clamp(5rem, 20vw, 7.5rem), clamp(7rem, 15vw, 10rem)" alt={entry.data.hero_alt} loading="lazy" decoding="async" />}
       </a>
     ))}
   </section>
@@ -43,6 +49,7 @@ const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft
   .index-top a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent); font-size: .88rem; }
   .index-top a:hover { text-decoration: underline; text-underline-offset: .25em; }
   .index-top span { color: var(--muted); font: .82rem var(--mono); }
+  .index-tools { display: flex; align-items: center; gap: 1rem; }
   .archive-tab { display: inline-flex; background: var(--accent); color: var(--on-emphasis); padding: .27rem .65rem; font: 550 .82rem/1.4 var(--mono); }
   .archive-hero h1 { margin: .6rem 0 .75rem; font: 650 clamp(2.35rem, 5.3vw, 4.4rem)/1.16 var(--serif); letter-spacing: -.035em; }
   .archive-hero p { margin: 0; color: var(--muted); line-height: 1.7; }
@@ -62,7 +69,7 @@ const entries = (await getCollection("paperDeepDives", ({ data }) => !data.draft
   .deep-card h2 { margin: 0 0 .45rem; font: 500 clamp(1.4rem, 2.5vw, 2rem)/1.25 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
   .deep-card:is(:hover, :focus-visible) h2 { color: var(--accent); }
   .deep-card p { margin: 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
-  .deep-card img { width: clamp(7rem, 15vw, 10rem); aspect-ratio: 16 / 10; object-fit: contain; background: var(--bg-elevated); }
+  .deep-card img { width: clamp(7rem, 15vw, 10rem); height: auto; aspect-ratio: 16 / 10; object-fit: contain; background: var(--bg-elevated); }
   @media (max-width: 700px) {
     .deep-card { grid-template-columns: minmax(0, 1fr) auto; }
     .entry-date { grid-column: 1 / -1; display: flex; gap: .85rem; }

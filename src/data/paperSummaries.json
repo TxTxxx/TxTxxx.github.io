@@ -1,0 +1,6 @@
+{
+  "https://arxiv.org/abs/2609.02531": {"short_title": "SA-WAM · 把深度加入世界动作模型", "publication": "2026-09-02 · 预印本", "summary": "用同一视频 VAE 编码 RGB 与深度，联合预测未来和动作。RoboCasa 同预算下提高 9.5 个百分点；真机每种设置仅 10 次，且依赖 RGB-D 输入。"},
+  "https://arxiv.org/abs/2609.04193": {"short_title": "GIFT · 用结构监督训练中间特征", "publication": "2026-09-03 · 预印本", "summary": "训练时加入几何、可供性和目标区域监督，推理时无需输入这些辅助预测。三类动作模型均有增益；辅助标签和训练规模增加了复现成本。"},
+  "https://arxiv.org/abs/2609.02546": {"short_title": "ZETA · 跨本体零样本迁移的对照实验", "publication": "2026-09-02 · 预印本", "summary": "区分目标机器人完全未见与预训练已见两种设置，控制预算比较动作表示和数据组成。评测覆盖多种本体，但任务集中于短程桌面操控。"},
+  "https://proceedings.mlr.press/v267/hu25g.html": {"short_title": "VPP · 用视频预测特征驱动策略", "publication": "ICML 2025 Spotlight", "summary": "提取视频扩散模型的多层特征作为动作条件，不必在控制时完整生成视频。有两套真机验证；尚不能据此认定预测的未来在因果上驱动了动作。"}
+}

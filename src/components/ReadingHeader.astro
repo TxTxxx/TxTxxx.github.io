@@ -1,0 +1,207 @@
+---
+interface Props {
+  title: string;
+  volume: string;
+  path?: string;
+  stock?: string;
+  edition?: string;
+  editionHref?: string;
+}
+const { title, volume, path = Astro.url.pathname, stock, edition, editionHref } = Astro.props;
+---
+<div class="running-head" data-running-head data-volume={volume} data-reading-path={path} hidden style={stock && `--binding:${stock}`}>
+  <div class="volume">
+    <span class="volume-name" title={title}>{title}</span>
+    {edition && (editionHref
+      ? <a class="issue" href={editionHref} aria-label={`返回 Paper Radar ${edition}`}>{edition}</a>
+      : <span class="issue">{edition}</span>)}
+  </div>
+  <span class="running-divider" aria-hidden="true"></span>
+  <span class="plain-chapter" data-plain-chapter>正文</span>
+  <details class="chapters" hidden>
+    <summary title="章节目录">
+      <span class="sr-only">章节目录，</span><span class="current-chapter" data-current-chapter>正文</span><i aria-hidden="true"></i>
+    </summary>
+    <nav class="chapter-sheet" aria-label="章节目录"><ol></ol></nav>
+  </details>
+</div>
+
+<style>
+  .running-head[hidden], .running-head [hidden] { display: none; }
+  .running-head { position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: .85rem; }
+  .volume { flex: 0 1 auto; min-width: 0; max-width: 48%; display: flex; align-items: baseline; gap: .6rem;
+    border-inline-start: .32rem solid var(--binding, var(--seal)); padding-inline-start: .7rem; }
+  .volume-name, .current-chapter { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .volume-name { color: var(--text); font: 600 1.1rem/1.4 var(--serif); letter-spacing: -.025em; }
+  .issue { flex: none; color: var(--muted); font: .74rem/1.5 var(--mono); }
+  a.issue:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+  .running-divider { width: 2px; height: 2px; border-radius: 50%; background: var(--muted); flex: none; }
+  .chapters { min-width: 0; }
+  .chapters summary, .plain-chapter { color: var(--muted); font: .86rem/1.4 var(--sans); }
+  .chapters summary { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; list-style: none; cursor: pointer; }
+  .chapters summary::-webkit-details-marker { display: none; }
+  .chapters summary i { flex: none; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-.1rem) rotate(45deg); }
+  .chapters[open] summary i { transform: translateY(.1rem) rotate(225deg); }
+  .chapters summary:hover, .chapters[open] summary { color: var(--text); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chapter-sheet { position: absolute; inset-block-start: 100%; inset-inline-start: 0; width: min(29rem, 100%);
+    max-height: min(30rem, 66dvh); overflow-y: auto; overscroll-behavior: contain; padding: .4rem .85rem;
+    background: var(--bg-elevated); border: 1px solid var(--line); border-top: 2px solid var(--text); box-shadow: var(--shadow); }
+  .chapter-sheet ol { list-style: none; margin: 0; padding: 0; counter-reset: chapter; }
+  .chapter-sheet :global(li) { counter-increment: chapter; }
+  .chapter-sheet :global(li + li) { border-top: 1px solid var(--line); }
+  .chapter-sheet :global(a) { display: flex; align-items: baseline; gap: .85rem; padding: .7rem .15rem; font: .91rem/1.55 var(--sans); overflow-wrap: anywhere; }
+  .chapter-sheet :global(a)::before { flex: none; content: counter(chapter, decimal-leading-zero); font: .7rem/1.55 var(--mono); color: var(--muted); }
+  .chapter-sheet :global(a:is(:hover, :focus-visible, [aria-current="location"])) { color: var(--accent); }
+  .chapter-sheet :global(a:focus-visible) { outline-offset: -2px; }
+  :global(.site-header[data-in-book] .brand-mark) { display: none; }
+  :global(.site-header[data-in-book] .brand) { flex: none; min-width:44px; }
+  @media (max-width: 720px) {
+    :global(.site-header[data-in-book] .site-header-inner) { position: relative; gap: .7rem; }
+    .running-head { position: static; display: grid; grid-template-rows: auto auto; align-content: center; gap: .12rem; padding-left: .6rem; }
+    .running-head::before { content: ""; position: absolute; align-self: center; width: .22rem; height: 1.9rem;
+      margin-inline-start: -.6rem; background: var(--binding, var(--seal)); pointer-events: none; }
+    .volume { max-width: none; border: 0; padding: 0; gap: .4rem; }
+    .volume-name { font-size: .91rem; }
+    .issue { font-size: .67rem; }
+    .running-divider { display: none; }
+    .chapters summary, .plain-chapter { min-height: 0; font-size: .74rem; }
+    .chapters summary { gap: .4rem; width: fit-content; max-width: 100%; min-height: 1.55rem; padding-block: .15rem; }
+    .chapter-sheet { width: 100%; }
+  }
+  @media print { .running-head { display: none; } }
+</style>
+
+<script>
+  function initializeRunningHead() {
+    const head = document.querySelector<HTMLElement>("[data-running-head]");
+    const start = document.querySelector<HTMLElement>("[data-reader-start]");
+    if (!head || !start) return;
+    const isIssue = start.id === "issue";
+    const header = head.closest<HTMLElement>(".site-header")!;
+    const details = head.querySelector("details")!;
+    const summary = details.querySelector("summary")!;
+    const list = details.querySelector("ol")!;
+    const label = head.querySelector<HTMLElement>("[data-current-chapter]")!;
+    const plain = head.querySelector<HTMLElement>("[data-plain-chapter]")!;
+    const sections = new Map<HTMLElement, string>();
+    for (const entry of document.querySelectorAll<HTMLAnchorElement>("a[data-reader-entry]")) {
+      const href = entry.getAttribute("href");
+      if (!href?.startsWith("#")) continue;
+      const target = document.getElementById(href.slice(1));
+      if (target && entry.textContent?.trim()) sections.set(target, entry.textContent.trim());
+    }
+    for (const target of document.querySelectorAll<HTMLElement>("[data-reader-chapter][id]")) {
+      if (target.dataset.readerChapter) sections.set(target, target.dataset.readerChapter);
+    }
+    const chapters = Array.from(sections, ([target, name]) => {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = "#" + encodeURIComponent(target.id);
+      link.textContent = name;
+      row.append(link);
+      list.append(row);
+      return { target, name, link };
+    });
+    details.hidden = !chapters.length;
+    plain.hidden = !!chapters.length;
+
+    let previous = -1;
+    // Remember a real chapter rather than a pixel offset. A different viewport
+    // or pictures loading later can substantially change a chapter's height.
+    let lastChapter = chapters.find(({target}) => "#" + encodeURIComponent(target.id) === location.hash)?.target;
+    function saveChapter() {
+      if (!lastChapter) return;
+      const figure = lastChapter.querySelector<HTMLElement>("[data-radar-figures] [data-figure-id]:not([hidden])")?.dataset.figureId;
+      const query = figure ? "?figure=" + encodeURIComponent(figure) : "";
+      const bookmark = head!.dataset.readingPath + query + "#" + encodeURIComponent(lastChapter.id);
+      try { localStorage.setItem(`txtxx-chapter:${head!.dataset.volume}`, bookmark); } catch {}
+      lastChapter = undefined;
+    }
+    window.addEventListener("pagehide", saveChapter);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) saveChapter(); });
+    function sync() {
+      const bottom = header.getBoundingClientRect().bottom;
+      const pageHeight = document.documentElement.scrollHeight;
+      const atEnd = scrollY > 1 && Math.ceil(scrollY + innerHeight) >= pageHeight - 2;
+      // On a tall screen opening a very short note can change the fragment without scrolling.
+      const fragment = atEnd || pageHeight <= innerHeight + 1 ? document.querySelector(":target") : null;
+      const fragmentTop = fragment?.getBoundingClientRect().top;
+      const openedHere = fragment && fragmentTop !== undefined && fragmentTop >= bottom - 2 && fragmentTop < innerHeight
+        && (fragment === start || Boolean(start.compareDocumentPosition(fragment) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const startTop = start.getBoundingClientRect().top;
+      const inBook = !!start.getClientRects().length && (startTop <= bottom + 42 || (atEnd && startTop < innerHeight) || !!openedHere);
+      if (inBook !== !head.hidden) {
+        head.hidden = !inBook;
+        header.toggleAttribute("data-in-book", inBook);
+        if (!inBook) details.open = false;
+      }
+      if (!inBook || !chapters.length) return;
+      const line = openedHere ? fragmentTop + 1 : atEnd ? Infinity : bottom + Math.min(100, innerHeight * .11);
+      let current = -1;
+      for (let i = 0; i < chapters.length; i++) {
+        const target = chapters[i].target;
+        if (target.hidden) continue;
+        // An issue has just one visible paper. The wrapped selector can put
+        // its heading below the usual chapter threshold on a narrow phone.
+        if (!isIssue && target.getBoundingClientRect().top > line && !(openedHere && fragment === start)) break;
+        current = i;
+        if (openedHere && fragment === start) break;
+      }
+      if (current === previous) return;
+      if (previous >= 0) chapters[previous].link.removeAttribute("aria-current");
+      if (current >= 0) {
+        const { link, target } = chapters[current];
+        link.setAttribute("aria-current", "location");
+        lastChapter = target;
+      }
+      label.textContent = current < 0 ? "正文" : chapters[current].name;
+      previous = current;
+    }
+    let frame = 0;
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; sync(); });
+    }
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("hashchange", schedule);
+    // Selecting a paper can change the fragment without scrolling past the dial.
+    document.addEventListener("paper-change", event => {
+      const chapter = chapters[(event as CustomEvent<number>).detail];
+      if (chapter && (location.hash === "#" + chapter.target.id || lastChapter)) {
+        lastChapter = chapter.target;
+      }
+      schedule();
+    });
+    // Turning a plate can be the only interaction on an already visible paper.
+    document.addEventListener("radar-figure-change", event => {
+      const paper = event.target instanceof Element && event.target.closest<HTMLElement>("[data-reader-chapter]");
+      if (paper && !paper.hidden) lastChapter = paper;
+    });
+    window.addEventListener("pageshow", schedule);
+    new ResizeObserver(schedule).observe(document.querySelector("main")!);
+    // Keep native fragment navigation for sharing, new tabs and browser history.
+    list.addEventListener("click", event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.target instanceof Element && event.target.closest("a")) {
+        details.open = false;
+        summary.focus({ preventScroll: true });
+      }
+    });
+    details.addEventListener("keydown", event => {
+      if (event.key === "Escape" && details.open) {
+        details.open = false;
+        summary.focus();
+      }
+    });
+    document.addEventListener("pointerdown", event => {
+      if (details.open && event.target instanceof Node && !details.contains(event.target)) details.open = false;
+    });
+    details.addEventListener("focusout", event => {
+      if (event.relatedTarget instanceof Node && !details.contains(event.relatedTarget)) details.open = false;
+    });
+    sync();
+  }
+  if (document.readyState === "complete") initializeRunningHead();
+  else window.addEventListener("DOMContentLoaded", initializeRunningHead, { once: true });
+</script>

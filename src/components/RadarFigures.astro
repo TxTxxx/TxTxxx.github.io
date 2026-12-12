@@ -1,0 +1,144 @@
+---
+import { figureThumbnail } from "../lib/figure-thumbnail";
+import type { PaperFigure } from "../lib/paper-figures";
+
+interface Props { figures: PaperFigure[]; source: string }
+
+const { figures, source } = Astro.props;
+
+const results = await Promise.all(figures.map(async figure => {
+  const thumb = await figureThumbnail(figure.src, [384, 768, 1280]);
+  return thumb ? { ...figure, thumb } : null;
+}));
+const plates = results.filter(plate => plate !== null);
+
+// Reserve a single mount for the whole sequence so changing plates never shifts the article.
+const ratios = plates.map(({ thumb }) => thumb.width && thumb.height ? thumb.width / thumb.height : 1.6);
+const ratio = Math.max(1.25, Math.min(2.5, ...ratios));
+---
+
+{plates.length > 0 && <figure class="radar-figures" data-radar-figures style={`--plate-ratio:${ratio}`}>
+  <div class="mount">
+    {plates.map((plate, index) => (
+      <a href={plate.src} hidden={index !== 0} aria-label={`放大${plate.label}`}>
+        <img src={plate.thumb.src} srcset={plate.thumb.srcset} alt={plate.alt || plate.label}
+          sizes="auto, (max-width: 820px) 91vw, (min-width: 86rem) 32rem, 37vw"
+          loading="lazy" decoding="async" />
+      </a>
+    ))}
+  </div>
+  <figcaption>
+    <div class="legend" aria-live="polite" aria-atomic="true">
+      {plates.map((plate, index) => (
+        <span class="caption" data-figure-id={plate.id} hidden={index !== 0}>
+          <a class="figure-label" href={`/papers/figures/#${encodeURI(plate.plateId)}`}
+            title="在图集中查看" aria-label={`在图集中查看${plate.label}`}>{plate.label}</a>
+          {plate.sources.length ? plate.sources.map(source => (
+            <a class="source" href={source.href} target="_blank" rel="noreferrer"
+              aria-label={`原论文 PDF 第 ${source.page} 页（新标签页）`}>PDF p.{source.page} ↗</a>
+          )) : <a class="source" href={source} target="_blank" rel="noreferrer">原文 ↗</a>}
+        </span>
+      ))}
+    </div>
+    {plates.length > 1 && <div class="controls" hidden>
+      <button type="button" aria-label="上一张图" data-prev>
+        <svg width="19" height="14" viewBox="0 0 19 14" fill="none" aria-hidden="true"><path d="M18 7H1.5L7 1.5M1.5 7 7 12.5" /></svg>
+      </button>
+      <span class="counter"><span data-current>1</span> / {plates.length}</span>
+      <button type="button" aria-label="下一张图" data-next>
+        <svg width="19" height="14" viewBox="0 0 19 14" fill="none" aria-hidden="true"><path d="M1 7h16.5L12 1.5M17.5 7 12 12.5" /></svg>
+      </button>
+    </div>}
+    <script is:inline>
+      (() => {
+        const root = document.currentScript.closest("[data-radar-figures]");
+        const captions = [...root.querySelectorAll("[data-figure-id]")];
+        const controls = root.querySelector(".controls");
+        if (!controls) return;
+        const paper = root.closest('[id^="paper-"]').id;
+        const nav = window.navigation;
+        const entryState = () => nav?.currentEntry ? nav.currentEntry.getState() : history.state;
+        const images = [...root.querySelectorAll(".mount a")];
+        const current = controls.querySelector("[data-current]");
+        let active = 0;
+        function remember() {
+          const state = { ...entryState() };
+          state.radarFigures = { ...state.radarFigures, [paper]: images[active].getAttribute("href") };
+          const url = new URL(location.href);
+          // A shared URL must open the same paper and plate, without inserting
+          // a new history entry for each swipe.
+          url.hash = paper;
+          url.searchParams.set("figure", captions[active].dataset.figureId);
+          if (nav?.currentEntry) {
+            if (url.href !== location.href) history.replaceState(history.state, "", url);
+            nav.updateCurrentEntry({ state });
+          } else history.replaceState(state, "", url);
+        }
+        function show(index) {
+          images[active].hidden = captions[active].hidden = true;
+          active = index;
+          images[active].hidden = captions[active].hidden = false;
+          current.textContent = String(active + 1);
+        }
+        function select(index) {
+          if (index === active || !images[index]) return;
+          show(index);
+          remember();
+          root.dispatchEvent(new Event("radar-figure-change", { bubbles: true }));
+        }
+        function turn(step) {
+          select((active + step + images.length) % images.length);
+        }
+        root.addEventListener("radar-figure-select", event => select(event.detail));
+        // Figure numbers repeat across papers. Scope gallery links to the requested article.
+        function restore() {
+          const selected = location.hash === "#" + paper && new URLSearchParams(location.search).get("figure");
+          const saved = entryState()?.radarFigures?.[paper];
+          const index = selected
+            ? captions.findIndex(caption => caption.dataset.figureId === selected)
+            : images.findIndex(link => link.getAttribute("href") === saved);
+          // An untouched history entry still points to the first plate.
+          const restored = Math.max(0, index);
+          if (restored !== active) show(restored);
+        }
+        restore();
+        window.addEventListener("popstate", restore);
+        controls.querySelector("[data-prev]").addEventListener("click", () => turn(-1));
+        controls.querySelector("[data-next]").addEventListener("click", () => turn(1));
+        controls.addEventListener("keydown", event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          turn(event.key === "ArrowLeft" ? -1 : 1);
+        });
+        controls.hidden = false;
+      })();
+    </script>
+  </figcaption>
+</figure>}
+
+<style>
+  .radar-figures { min-width: 0; margin: 0; color: var(--accent); }
+  .radar-figures [hidden] { display: none; }
+  .mount { position: relative; aspect-ratio: var(--plate-ratio); max-height: min(24rem, 55svh); background: #fff; }
+  .mount a { position: absolute; inset: .32rem; }
+  .mount img { width: 100%; height: 100%; object-fit: contain; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: .25rem;
+    margin-top: .35rem; border-top: 1px solid var(--accent-line); font: .77rem/1.35 var(--mono); }
+  .legend { min-width: 0; }
+  .caption { display: flex; flex-wrap: wrap; align-items: center; column-gap: .85rem; }
+  .legend a { display: inline-flex; align-items: center; min-height: 2.5rem; }
+  .source { color: var(--muted); white-space: nowrap; }
+  .legend a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .24em; }
+  .controls { display: flex; align-items: center; flex: none; margin-right: -.55rem; }
+  .counter { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  [data-current] { color: var(--accent); font-weight: 600; }
+  button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+    padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  button:hover { color: var(--text); }
+  svg { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mount img { animation: plate-in 180ms ease-out; }
+    @keyframes plate-in { from { opacity: .4; } }
+  }
+</style>

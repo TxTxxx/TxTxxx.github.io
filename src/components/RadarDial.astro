@@ -1,0 +1,362 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { issueTitle } from "../lib/issue-title";
+import { editionPapers } from "../lib/papers";
+
+interface Props {
+  editions: CollectionEntry<"paperRadar">[];
+  currentId: string;
+}
+const { editions, currentId } = Astro.props;
+// A sweep covers a dozen consecutive issues. Keep the same bearings as the
+// reader steps through nearby dates, including gaps in the publishing schedule.
+const current = editions.findIndex(item => item.id === currentId);
+const reach = [.70, .39, .76, .48, .82, .39, .71, .40, .82, .57, .83, .36];
+const start = Math.max(0, Math.min(current - 5, editions.length - reach.length));
+// The ruler and the dial share one newest-first archive. The latest
+// edition stays at the right of the scale, including when dates have gaps.
+const broadcasts = editions.map(item => {
+  const papers = editionPapers(item);
+  const lead = papers.find(paper => paper.title === item.data.best_first) ?? papers[0];
+  return [item.id, item.data.date.toISOString().slice(0, 10), lead?.short_title || issueTitle(item)];
+});
+const channels = JSON.stringify(broadcasts).replaceAll("<", "\\u003c");
+const ticks = [...editions].reverse();
+const last = Math.max(1, ticks.length - 1);
+const scale = ticks.map((item, i) => {
+  const date = item.data.date;
+  const month = i > 0 && date.getUTCMonth() !== ticks[i - 1].data.date.getUTCMonth();
+  const height = month ? 20 : 6 + Math.min(4, item.data.paper_count - 1) * 3 + (i % 5 === 0 ? 5 : 0);
+  return { i, month, height, label: date.toISOString().slice(5, 7) };
+});
+const marks = scale.map(({i, height}) => `M${i} 22v-${height}`).join("");
+const signals = editions.slice(start, start + reach.length).map((item, i) => {
+  const index = start + i;
+  const angle = 42 - (index % reach.length) * 30;
+  const rad = angle * Math.PI / 180;
+  const distance = reach[index % reach.length] * 42;
+  const x = 50 + Math.sin(rad) * distance;
+  const y = 50 - Math.cos(rad) * distance;
+  // Face the four outer labels inward so they clear the degree marks on small screens.
+  const nearRim = Math.abs(x - 50) > 19;
+  const [,date,title] = broadcasts[index];
+  const name = title.split(/\s+·\s+|[：:]/, 1)[0].trim();
+  const limit = distance > 30 ? 8 : 11;
+  const labelWidth = name.replace(/[^\x00-\x7F]/g, "xx").length;
+  return {
+    index, limit, current: index === current,
+    date, title, angle,
+    number: String(editions.length - index).padStart(3, "0"),
+    label: labelWidth <= limit ? name : date.slice(5).replace("-", "."),
+    href: index === current ? "#issue" : `/papers/${item.id}/`,
+    style: `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`,
+    left: nearRim ? x > 50 : x < 50, marked: index % 2 === 0,
+  };
+});
+const selected = signals[current - start];
+const bearings = Array.from({ length: 12 }, (_, i) => i * 30);
+---
+
+<section class="edition-hero">
+  <picture aria-hidden="true">
+    <source media="(max-width: 700px)" srcset="/images/tape-shelf/radar-portrait.avif" />
+    <img src="/images/tape-shelf/radar-skyline.avif" alt="" fetchpriority="high" />
+  </picture>
+  <div class="sky">
+    <h1 lang="en">Paper <em>Radar<span>.</span></em></h1>
+    <nav class="scope" aria-label="按光点浏览相邻期刊" style={`--bearing:${selected.angle}deg`}>
+      <svg viewBox="-240 -240 480 480" fill="none" stroke="currentColor" aria-hidden="true">
+        <circle r="201" fill="#001c22" fill-opacity=".44" stroke-opacity=".8"/>
+        <circle r="194" stroke-width=".75" stroke-opacity=".58"/>
+        <circle r="189" stroke-width="3" stroke-dasharray="1 5" pathLength="720" opacity=".48"/>
+        <circle r="198" stroke-width="4" stroke-dasharray=".75 5.25" pathLength="1080" opacity=".52"/>
+        {[48, 96, 144].map(radius => <circle r={radius} opacity=".52" stroke-width=".9"/>)}
+        {[24, 72, 120, 168].map(radius => <circle r={radius} opacity=".47" stroke-dasharray="1 4"/>)}
+        <path d="M0 -207V207M-207 0H207" opacity=".72" stroke-width=".8" />
+        <path d="M0 -194V194M-194 0H194" transform="rotate(45)" opacity=".35" stroke-dasharray="3 5"/>
+        {bearings.map(angle => (
+          <g transform={`rotate(${angle})`}>
+            <path d="M0 -209V-194" stroke-width="1.4"/>
+            <path d="M0 -200V-191" transform="rotate(10)"/>
+            <path d="M0 -200V-191" transform="rotate(20)"/>
+            <text y="-223" text-anchor="middle" dominant-baseline="central" transform={`rotate(${-angle} 0 -223)`}
+              stroke="none" fill="currentColor">{angle}°</text>
+          </g>
+        ))}
+        <circle r="10" /><circle r="3" fill="currentColor"/>
+      </svg>
+      <span class="sweep" aria-hidden="true"></span>
+      {signals.map(signal => (
+        <a class="signal" style={signal.style} href={signal.href}
+          data-index={signal.index} data-limit={signal.limit} data-bearing={signal.angle} data-issue={signal.number} data-date={signal.date}
+          data-title={signal.title} data-marked={signal.marked || undefined}
+          data-left={signal.left || undefined} data-tuned={signal.current || undefined}
+          aria-current={signal.current ? "page" : undefined} aria-label={`${signal.date}，${signal.title}`}>
+          <span aria-hidden="true">{signal.label}</span>
+        </a>
+      ))}
+    </nav>
+    <div class="tuning">
+      <a class="reception" href={selected.href} data-reception>
+        <span class="frequency"><span>№ <b>{selected.number}</b></span>
+          <time datetime={selected.date}>{selected.date.replaceAll("-", ".")}</time>
+        </span>
+        <span class="broadcast"><strong></strong><span></span><i aria-hidden="true">↘</i></span>
+      </a>
+      <button type="button" class="return" aria-label="回到本期" title="回到本期" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M3 13 13 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+      {ticks.length > 1 && <div class="tuner" style={`--position:${(last-current)*100/last}%`} hidden>
+        <div class="ruler" aria-hidden="true">
+          <svg viewBox={`0 0 ${last} 24`} preserveAspectRatio="none">
+            <path d={marks} stroke="currentColor" vector-effect="non-scaling-stroke"/>
+          </svg>
+          {scale.map(({i,month,label}) => month && i > last*.035 && i < last*.963 &&
+            <span style={`left:${100*i/last}%`}>{label}</span>
+          )}
+          <i></i>
+        </div>
+        <input type="range" min="0" max={last} value={last-current} aria-label="选择 Paper Radar 期刊" aria-describedby="tune-help" />
+        <span id="tune-help" hidden>拖动或用左右键预览，按回车打开，按 Esc 回到本期。</span>
+      </div>}
+    </div>
+    <script type="application/json" data-broadcasts set:html={channels}></script>
+  </div>
+</section>
+
+<script src="../lib/radar-dial.ts"></script>
+
+<style>
+  .edition-hero {
+    --sky-ink: #f7f0da;
+    --signal: #ffb064;
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
+    background:linear-gradient(#031f24 0% 60%,var(--sea));
+    color:var(--sky-ink);
+  }
+  picture, picture img, .edition-hero::after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; }
+  picture img { object-fit:cover; object-position:right 65%; }
+  :global(html[data-theme="dark"]) picture { filter:brightness(.76) saturate(.8); }
+  .edition-hero::after {
+    content:"";
+    z-index:-1;
+    background:linear-gradient(180deg,#031f24 0%,transparent 15%,transparent 65%,#02151842 76%,var(--sea) 99%),
+      linear-gradient(90deg,#021e24a3,transparent 34%,transparent 61%,#011b205c 91%);
+  }
+  .sky {
+    width:var(--content-width);
+    margin-inline:auto;
+    --dial-size:min(52vw,clamp(25rem,75svh,49rem));
+    position:relative;
+    display:grid;
+    grid-template-columns:42% 58%;
+    grid-template-rows:var(--dial-size) 4rem;
+  }
+  h1 {
+    grid-area:1/1;
+    align-self:start;
+    margin:clamp(2rem,3.6vw,3.55rem) 0 0 -.04em;
+    font:400 clamp(3.6rem,7.3vw,6.7rem)/.96 "Baskerville","Iowan Old Style",var(--serif);
+    letter-spacing:-.07em;
+  }
+  h1 em { display:block; margin-left:.26em; font-weight:400; letter-spacing:-.075em; }
+  h1 span { color:#ff9353; }
+  .sky a:focus-visible { outline-color:var(--signal); }
+  .tuning {
+    grid-area:2 / 1 / -1 / -1;
+    display:flex;
+    align-items:center;
+    gap:clamp(2.75rem,4vw,4rem);
+    align-self:center;
+    margin-bottom:.55rem;
+  }
+  .reception { display:flex; align-items:center; min-height:2.75rem; text-shadow:0 1px 6px #001317; }
+  .frequency { display:flex; align-items:center; gap:.98rem; font:500 .86rem/1.3 var(--mono); letter-spacing:.05em; white-space:nowrap; }
+  .frequency span { display:flex; align-items:center; gap:.38em; color:var(--signal); }
+  .frequency b { font-weight:600; }
+  .frequency span::after { content:""; width:2.5rem; height:1px; background:currentColor; margin-left:.48rem; }
+  .broadcast {
+    position:absolute;
+    inset:auto auto calc(100% + .2rem) 0;
+    max-width:min(32rem,52%);
+    display:flex;
+    align-items:baseline;
+    gap:.6em;
+    font:550 clamp(1.06rem,1.55vw,1.5rem)/1.42 var(--serif);
+    text-shadow:0 1px 3px #001313,0 1px 8px #001313,0 0 16px #001313;
+    text-wrap:balance;
+  }
+  .reception:not([data-preview]) .broadcast { display:none; }
+  .broadcast span { overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .broadcast strong { display:none; }
+  @media(min-width:701px) {
+    picture { top:auto; height:min(100%,46vw,45rem); mask-image:linear-gradient(transparent,#000 22%); }
+    .sky:has([data-preview]) h1 { font-size:clamp(1.55rem, 2.65vw, 2.6rem); letter-spacing:-.045em; pointer-events:none; }
+    .sky:has([data-preview]) h1 em { display:inline; margin-left:0; }
+    .broadcast {
+      top:clamp(5.1rem,8.1vw,8rem);
+      bottom:auto;
+      align-items:baseline;
+      display:grid;
+      grid-template-columns:auto 1fr;
+      gap:.68rem;
+      max-width:min(40%,30rem);
+      font-size:clamp(1.18rem,1.9vw,1.92rem);
+      letter-spacing:-.015em;
+      text-shadow:0 1px 6px #001919,0 1px 24px #02191b;
+    }
+    .broadcast strong:not(:empty) {
+      display:block;
+      grid-column:1 / -1;
+      font:400 min(6.6vw,var(--fit),6.5rem)/1.05 "Baskerville","Iowan Old Style",var(--serif);
+      letter-spacing:-.055em;
+      overflow-wrap:anywhere;
+    }
+    .broadcast strong:not(:empty)::after { content:"."; color:#ff9353; }
+    .broadcast span { -webkit-line-clamp:3; }
+    .broadcast i { align-self:end; }
+    .edition-hero:has([data-preview])::before {
+      content:""; position:absolute; inset:0; z-index:-1;
+      background:radial-gradient(ellipse 54% 79% at 13% 35%,#0015189c,transparent);
+    }
+  }
+  .broadcast i { font:400 1.1em/1 var(--sans); color:var(--signal); }
+  .reception:is(:focus-visible,:hover) .broadcast { color:var(--signal); }
+  .return { border:0; color:var(--muted); background:none; cursor:pointer; width:2.75rem; height:2.75rem; margin-inline:calc(-1 * clamp(2.75rem,4vw,4rem))  -2.75rem; }
+  .return:not([hidden]) { display:grid; place-items:center; }
+  .return:hover { color:var(--signal); }
+  .tuner { flex:1; position:relative; height:3.1rem; color:#bdd8c6; }
+  .ruler { position:absolute; inset:3px 8px 0; pointer-events:none; }
+  .ruler svg { width:100%; height:24px; display:block; opacity:.77; overflow:visible; }
+  .ruler::before, .ruler::after { content:""; position:absolute; left:0; top:22px; width:100%; height:1px; background:currentColor; opacity:.38; }
+  .ruler::after { width:var(--position); background:var(--signal); opacity:.82; }
+  .ruler span { position:absolute; top:27px; translate:-50%; font:500 .67rem/1.1 var(--mono); letter-spacing:.08em; }
+  .ruler i { position:absolute; top:-5px; left:var(--position); width:2px; height:32px; translate:-50%; background:#ffd092; box-shadow:0 0 6px #ff964d,0 0 15px 2px #ff743384; }
+  .ruler i::after { content:""; position:absolute; top:-2px; left:-4px; border:5px solid transparent; border-top:6px solid #ffb064; }
+  .tuner input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:ew-resize; touch-action:pan-y; appearance:none; }
+  .tuner input::-webkit-slider-thumb { appearance:none; width:16px; height:100%; }
+  .tuner input::-moz-range-thumb { width:16px; border:none; }
+  .tuner:has(input:focus-visible) { outline:1px solid var(--signal); outline-offset:4px; }
+  .scope[data-scrubbing] .sweep { transition-duration:85ms; transition-timing-function:linear; }
+  .scope[data-scrubbing] .signal[data-tuned]::after { animation:none; }
+  .scope {
+    grid-area:1 / 2;
+    justify-self:center;
+    align-self:center;
+    width:var(--dial-size);
+    aspect-ratio:1;
+    border-radius:50%;
+    position:relative;
+    color:#f1edd1;
+    background:radial-gradient(closest-side,#29786a88,#12524f6e 72%,#5cdab933 83%,#2ebc9f12 85%,transparent);
+    font:500 clamp(.72rem,1.04vw,.95rem)/1.25 var(--mono);
+  }
+  .scope svg { display:block; width:100%; height:100%; color:#b3d8c3; overflow:visible; }
+  .scope text { font-size:10px; letter-spacing:.055em; fill:#e9ecd3; text-shadow:0 1px 3px #031d20; }
+  .sweep {
+    position:absolute;
+    inset:8.25%;
+    border-radius:50%;
+    background:conic-gradient(transparent 0deg 295deg, #f79e3b22 316deg, #ffab4aae 359.3deg, #ffe398 359.55deg);
+    transform:rotate(var(--bearing));
+    pointer-events:none;
+  }
+  .sweep::after { content:""; position:absolute; bottom:50%; left:50%; width:1px; height:50%; background:#ffe3b0; box-shadow:0 0 10px 1px #ff9e34; }
+  .signal {
+    position:absolute;
+    width:2.75rem;
+    height:2.75rem;
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    display:grid;
+    place-items:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .signal::before,.signal::after { content:""; grid-area:1/1; border-radius:50%; }
+  .signal::before { width:.46rem; height:.46rem; background:#fff9d8; box-shadow:0 0 4px #fffbd7,0 0 12px #cefcbf; }
+  .signal::after { width:1.35rem; height:1.35rem; border:1px solid transparent; }
+  .signal[data-tuned]::before { width:.65rem; height:.65rem; background:#fff5b5; box-shadow:0 0 6px #ffbb55,0 0 18px 6px #ff852dcc; }
+  .signal[data-tuned]::after { border-color:#ffcb76; }
+  .signal span {
+    position:absolute;
+    left:calc(50% + .85rem);
+    white-space:nowrap;
+    font-size:1em;
+    letter-spacing:.012em;
+    text-shadow:0 1px 2px #001a20,0 0 4px #001a20,0 0 8px #001a20;
+    pointer-events:none;
+    opacity:0;
+  }
+  .signal[data-left] span { left:auto; right:calc(50% + .85rem); }
+  .signal:is([data-marked],[data-tuned]) span { opacity:1; pointer-events:auto; }
+  .signal[data-tuned] { z-index:1; }
+  .signal[data-tuned] span { color:#ffca80; font-weight:700; }
+  @media (prefers-reduced-motion:no-preference) {
+    .scope:not([data-engaged]) .sweep { animation:acquire 1.9s cubic-bezier(.19,.66,.21,1) both; }
+    .sweep { transition:transform 580ms cubic-bezier(.22,.75,.2,1); }
+    .signal::after, .signal span { transition:opacity .18s, border-color .18s; }
+    .signal[data-tuned]::after { animation:echo .72s ease-out; }
+    .broadcast { animation: receive 200ms ease-out; }
+    @keyframes receive { from { opacity:0; transform:translateY(4px); } }
+    .broadcast i { transition:translate .25s ease-out; }
+    .reception:hover .broadcast i { translate:3px 3px; }
+    @keyframes acquire { from { transform:rotate(calc(var(--bearing) - 298deg)); } }
+    @keyframes echo { from { transform:scale(1.65); opacity:.3; } }
+  }
+  @media(min-width:1580px) {
+    picture {
+      max-width:98rem; margin-inline:auto;
+      mask-image:linear-gradient(90deg, transparent,black 11%,black 89%,transparent),linear-gradient(transparent,black 22%);
+      mask-composite:intersect;
+    }
+  }
+  @media(max-width:1060px) {
+    .scope text { font-size:12px; }
+  }
+  @media(max-width:880px) {
+    .broadcast { font-size:1.04rem; }
+  }
+  @media(min-width:701px) and (max-height:520px) {
+    .sky { --dial-size:min(52vw, max(18rem, 100svh - 6rem)); }
+    h1 { font-size:min(7vw, 15svh); margin-top:1.6rem; }
+    .scope text { font-size:14px; }
+    .scope { font-size:.66rem; }
+    .signal { width:2.15rem; height:2.15rem; }
+  }
+  @media(max-width:700px) {
+    .sky {
+      --dial-size:min(99vw,29rem);
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto calc(var(--dial-size) + clamp(4.5rem,12svh,7rem)) auto;
+    }
+    h1 { grid-area:1 / 1; justify-self:center; margin:.8rem 0 0; font-size:clamp(2.5rem,12vw,3.75rem); line-height:1; }
+    h1 em { display:inline; margin-left:0; }
+    .scope { grid-area:2 / 1; align-self:start; margin-top:.6rem; }
+    .scope text { font-size:13px; }
+    .signal { width:min(12vw,2.75rem); height:min(12vw,2.75rem); }
+    .signal::before { width:.38rem; height:.38rem; }
+    .tuning { grid-area:3 / 1; position:relative; display:block; margin-bottom:.5rem; }
+    .return { position:absolute; top:0; right:0; margin:0; }
+    .tuner { height:2.85rem; margin:0 -.35rem; }
+    .broadcast { max-width:100%; }
+    .reception { width:fit-content; }
+    .frequency { font-size:.76rem; }
+    .broadcast { font-size:clamp(.93rem,4vw,1.1rem); gap:.42rem; }
+    picture { top:auto; height:min(100%,150vw); translate:0 4vw; mask-image:linear-gradient(transparent,black 22%); }
+    picture img { object-position:35% 58%; }
+    .edition-hero::after { background:linear-gradient(transparent 74%,#031f2466 84%,var(--sea) 99%); }
+    .edition-hero:has([data-preview])::after { background:linear-gradient(transparent 66%,#031f24ae 81%,var(--sea) 99%); }
+  }
+  @media(max-width:365px) {
+    .scope { font-size:.65rem; }
+    .signal:not([data-tuned]):nth-of-type(n+7) span { opacity:0; pointer-events:none; }
+  }
+  @media(max-width:700px) and (max-height:650px) {
+    .sky { grid-template-rows:auto calc(var(--dial-size) + 3.375rem) auto; }
+    h1 { margin-top:.25rem; }
+    .scope { margin-top:0; }
+    .tuning { margin-bottom:.25rem; }
+  }
+</style>

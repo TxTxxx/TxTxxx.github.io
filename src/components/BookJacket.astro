@@ -4,10 +4,8 @@ import TapeArtwork from "./TapeArtwork.astro";
 interface Props { volume: Volume }
 const { volume } = Astro.props;
 const specialCovers = {
-  series: { format: "专题丛书", title: ["OpenVLA"], imprint: "RESEARCH SERIES", device: "实验与源码" },
   atlas: { format: "星图图匣", title: ["Atlas"], imprint: "RESEARCH ATLAS", device: "主题与论文" },
   radar: { format: "期刊合订本", title: ["Paper", "Radar"], imprint: "PAPER RADAR", device: "按期阅览" },
-  catalog: { format: "检索目录", title: ["Index"], imprint: "CATALOGUE", device: "查阅全部文章" }
 } as const;
 const special = volume.kind === "article" ? null : specialCovers[volume.kind];
 ---
@@ -17,7 +15,7 @@ const special = volume.kind === "article" ? null : specialCovers[volume.kind];
     <span class="special-cover">
       <span class="format-line"><span>{special.imprint}</span><b>№ {volume.folio}</b></span>
       <span class="special-title">{special.title.map(word => <span>{word}</span>)}</span>
-      <span class="special-art"><TapeArtwork slug={volume.slug} volume={volume}/></span>
+      <span class="special-art"><TapeArtwork volume={volume} /></span>
       <span class="format-seal">{special.format}</span>
       <span class="special-foot"><em>TxTxx</em><span>{special.device}</span></span>
     </span>
@@ -26,7 +24,7 @@ const special = volume.kind === "article" ? null : specialCovers[volume.kind];
     <span class="jacket-imprint"><b>TxTxx</b><span>FIELD EDITIONS</span></span>
     <span class="jacket-name">{volume.cover}</span>
     <span class="jacket-series">{volume.label.split(" / ")[0]}</span>
-    <span class="jacket-plate"><TapeArtwork slug={volume.slug} volume={volume}/></span>
+    <span class="jacket-plate"><TapeArtwork volume={volume} /></span>
     <span class="jacket-foot"><span>{volume.label.split(" / ").at(-1)}</span><b>№ {volume.folio}</b></span>
   </span>
   )}
@@ -40,7 +38,6 @@ const special = volume.kind === "article" ? null : specialCovers[volume.kind];
   .jacket-imprint b { font:italic 750 5.5cqw/1 var(--serif); letter-spacing:-.07em; }
   .jacket-name { display:block; margin:4.4cqw -.05em .8cqw; font:500 min(22cqw,18cqh)/.92 "Iowan Old Style", "Baskerville", var(--serif); letter-spacing:-.085em; overflow-wrap:anywhere; }
   [data-length="long"] .jacket-name { font-size:min(16.6cqw,15cqh); }
-  [data-jacket-id="reproduction"] .jacket-name, [data-jacket-id="steering"] .jacket-name, [data-jacket-id="network"] .jacket-name { font-size:min(16.1cqw,15cqh); }
   .jacket-series { font:600 3.1cqw/1.15 var(--mono); letter-spacing:.13em; }
   .jacket-plate { display:grid; place-items:center; overflow:hidden; min-height:0; margin:3cqw 0; }
   [data-jacket-id="wbcd"] .jacket-plate { margin-block:4.2cqw; border:1px solid currentColor; }
@@ -61,12 +58,6 @@ const special = volume.kind === "article" ? null : specialCovers[volume.kind];
   .special-foot { align-items:end; padding-top:2cqw; border-top:1px solid currentColor; }
   .special-foot em { font:italic 650 6cqw/1 var(--serif); }
   .special-foot > span { font:600 3.5cqw/1.25 var(--sans); }
-  /* A slipcase holds the collected experiments behind a ruled blueprint. */
-  [data-kind="series"] .special-cover { padding-right:10cqw; border-right:3.5cqw double var(--ink); }
-  [data-kind="series"] .format-line { border-bottom:1px solid currentColor; padding-bottom:2cqw; }
-  [data-kind="series"] .special-title { font:600 15cqw/1.05 var(--sans); letter-spacing:-.065em; }
-  [data-kind="series"] .special-art { border-block:1px solid color-mix(in srgb,currentColor 60%,transparent); margin-block:3cqw; background-image:linear-gradient(90deg,#fff1 1px,transparent 1px),linear-gradient(#fff1 1px,transparent 1px); background-size:6cqw 6cqw; }
-  [data-kind="series"] .format-seal { justify-self:start; margin:0 0 2cqw; }
   /* Gold tooling encloses a celestial chart, including the corners of the case. */
   [data-kind="atlas"] .special-cover { inset:4.5cqw 4.5cqw 4.5cqw 6.5cqw; padding:3.1cqw; border:1px solid var(--ink); outline:1px solid color-mix(in srgb,currentColor 50%,transparent); outline-offset:1.5cqw; background:none; }
   [data-kind="atlas"] .format-line { font-size:2.85cqw; letter-spacing:.09em; }
@@ -80,9 +71,4 @@ const special = volume.kind === "article" ? null : specialCovers[volume.kind];
   [data-kind="radar"] .special-art{margin:2cqw 0 1cqw;}
   [data-kind="radar"] .format-seal{margin:0;font-size:4.4cqw;}
   [data-kind="radar"] .special-foot{background:var(--ink);color:var(--stock);margin:2cqw -4.7cqw 0 -8.2cqw;padding:1.8cqw 5cqw 2.3cqw 8.2cqw;}
-  /* A thumb-cut subject index has its own tab edge and a typographic masthead. */
-  [data-kind="catalog"] .special-cover{border-right:3.5cqw solid var(--ink);padding-right:9cqw;}
-  [data-kind="catalog"] .special-cover::after{content:"";position:absolute;inset:15% -3.5cqw 12% auto;width:3.5cqw;background:repeating-linear-gradient(to bottom,transparent 0 12%,var(--stock) 12% 17%);}
-  [data-kind="catalog"] .special-title{font:italic 600 25cqw/.9 var(--serif);margin:2.5cqw 0 0;}
-  [data-kind="catalog"] .format-seal{border-top:1px solid currentColor;padding-top:2.1cqw;margin-top:0;}
 </style>

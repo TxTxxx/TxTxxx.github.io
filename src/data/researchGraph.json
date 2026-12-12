@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T01:42:37.749Z",
+  "generatedAt": "2026-12-01T09:20:53.867Z",
   "source": "Obsidian Vault · privacy-filtered metadata snapshot",
   "stats": {
     "nodes": 55,
@@ -47,12 +47,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "AGRA",
       "year": 2026,
       "authors": "Lu Qiu, Yizhuo Li, Yi Chen, Yuying Ge, Yixiao Ge, Xihui Liu",
       "topics": [
-        "vla"
+        "world-models",
+        "representation-learning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-06",
       "readDate": "",
       "doi": "10.48550/arXiv.2606.12217",
@@ -73,12 +77,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "ACVP",
       "year": 2015,
       "authors": "Junhyuk Oh, Xiaoxiao Guo, Honglak Lee, Richard Lewis, Satinder Singh",
       "topics": [
-        "vla"
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-22",
       "readDate": "",
       "doi": "10.48550/arXiv.1507.08750",
@@ -99,12 +106,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Cloak",
       "year": 2026,
       "authors": "Michael Piseno, Guy Tevet, C. Karen Liu",
       "topics": [
-        "vla"
+        "vision-language-action",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-23",
       "readDate": "",
       "doi": "10.48550/arXiv.2606.22836",
@@ -125,12 +136,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "CoRE",
       "year": 2026,
       "authors": "Yanan Zhou, Zhaoyan Qian, Zihao Li, Mingyuan Ba, Ranpeng Qiu, Weiming Zhi",
       "topics": [
-        "vla"
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-23",
       "readDate": "",
       "doi": "10.48550/ARXIV.2610.07752",
@@ -151,12 +165,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "CosmosPolicy",
       "year": 2026,
       "authors": "Moo Jin Kim, Yihuai Gao, Tsung-Yi Lin, Yen-Chen Lin, Yunhao Ge, Grace Lam, Percy Liang, Shuran Song, Ming-Yu Liu, Chelsea Finn, Jinwei Gu",
       "topics": [
-        "vla"
+        "robot-control",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-02",
       "readDate": "",
       "doi": "10.48550/arXiv.2601.16163",
@@ -181,8 +199,11 @@
       "year": 2020,
       "authors": "Jonathan Ho, Ajay Jain, Pieter Abbeel",
       "topics": [
-        "vla"
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-08-30",
       "readDate": "",
       "doi": "10.48550/arXiv.2006.11239",
@@ -203,12 +224,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DINOv2",
       "year": 2024,
       "authors": "Maxime Oquab, Timothée Darcet, Théo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, Mahmoud Assran, Nicolas Ballas, Wojciech Galuba, Russell Howes, Po-Yao Huang, Shang-Wen Li, Ishan Misra, Michael Rabbat, Vasu Sharma, Gabriel Synnaeve, Hu Xu, Hervé Jegou, Julien Mairal, Patrick Labatut, Armand Joulin, Piotr Bojanowski",
       "topics": [
-        "vla"
+        "representation-learning",
+        "datasets"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-09",
       "readDate": "",
       "doi": "10.48550/arXiv.2304.07193",
@@ -229,12 +254,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DGM",
       "year": 2026,
       "authors": "Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, Jeff Clune",
       "topics": [
-        "vla"
+        "agent-systems"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-27",
       "readDate": "",
       "doi": "10.48550/arXiv.2505.22954",
@@ -255,12 +283,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DASH",
       "year": 2026,
       "authors": "Bingzhang Wang, Nathan Zhao, Jialeng Ni, Jiayin Zheng, Yin Zhang, Kehua Chen, Jian Yao",
       "topics": [
-        "vla"
+        "vision-language-action",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-20",
       "readDate": "",
       "doi": "10.48550/arXiv.2611.11854",
@@ -281,12 +313,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DreamCan",
       "year": 2026,
       "authors": "Chongkai Gao, Wenlong Huang, Haonan Chen, Lin Shao, Yilun Du, Jiajun Wu, Ruohan Zhang, Li Fei-Fei",
       "topics": [
-        "vla"
+        "reasoning-planning",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-13",
       "readDate": "",
       "doi": "10.48550/ARXIV.2610.24981",
@@ -307,12 +343,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DreamZero",
       "year": 2026,
       "authors": "Seonghyeon Ye, Yunhao Ge, Kaiyuan Zheng, Shenyuan Gao, Sihyun Yu, George Kurian, Suneel Indupuru, You Liang Tan, Chuning Zhu, Jiannan Xiang, Ayaan Malik, Kyungmin Lee, William Liang, Nadun Ranawaka, Jiasheng Gu, Yinzhen Xu, Guanzhi Wang, Fengyuan Hu, Avnish Narayan, Johan Bjorck, Jing Wang, Gwanghyun Kim, Dantong Niu, Ruijie Zheng, Yuqi Xie, Jimmy Wu, Qi Wang, Ryan Julian, Danfei Xu, Yilun Du, Yevgen Chebotar, Scott Reed, Jan Kautz, Yuke Zhu, Linxi \"Jim\" Fan, Joel Jang",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-03",
       "readDate": "",
       "doi": "10.48550/arXiv.2602.15922",
@@ -337,8 +377,12 @@
       "year": 2020,
       "authors": "Danijar Hafner, Timothy Lillicrap, Jimmy Ba, Mohammad Norouzi",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-12",
       "readDate": "",
       "doi": "10.48550/arXiv.1912.01603",
@@ -359,12 +403,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DreamerV2",
       "year": 2022,
       "authors": "Danijar Hafner, Timothy Lillicrap, Mohammad Norouzi, Jimmy Ba",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-20",
       "readDate": "",
       "doi": "10.48550/arXiv.2010.02193",
@@ -385,12 +433,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "DreamerV3",
       "year": 2024,
       "authors": "Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, Timothy Lillicrap",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-20",
       "readDate": "",
       "doi": "10.48550/arXiv.2301.04104",
@@ -417,6 +469,9 @@
       "topics": [
         "world model"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-08-27",
       "readDate": "2026-08-27",
       "doi": "10.1145/122344.122377",
@@ -437,12 +492,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Fast-WAM",
       "year": 2026,
       "authors": "Tianyuan Yuan, Zibin Dong, Yicheng Liu, Hang Zhao",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-04",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.16666",
@@ -463,12 +522,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "FlowDAgger",
       "year": 2026,
       "authors": "Michael Murray, Daphne Chen, Simran Bagaria, Dean Fortier, Tess Hellebrekers, Galen Mullins, Harshavardhan Gajarla, Oier Mees, Maya Cakmak, Andrey Kolobov",
       "topics": [
-        "vla"
+        "robot-control",
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-19",
       "readDate": "",
       "doi": "10.48550/arXiv.2607.08877",
@@ -489,12 +552,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Genie",
       "year": 2024,
       "authors": "Jake Bruce, Michael Dennis, Ashley Edwards, Jack Parker-Holder, Yuge Shi, Edward Hughes, Matthew Lai, Aditi Mavalankar, Richie Steigerwald, Chris Apps, Yusuf Aytar, Sarah Bechtle, Feryal Behbahani, Stephanie Chan, Nicolas Heess, Lucy Gonzalez, Simon Osindero, Sherjil Ozair, Scott Reed, Jingwei Zhang, Konrad Zolna, Jeff Clune, Nando de Freitas, Satinder Singh, Tim Rocktäschel",
       "topics": [
-        "vla"
+        "world-models",
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-23",
       "readDate": "",
       "doi": "10.48550/arXiv.2402.15391",
@@ -515,12 +582,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "GigaWorld-Policy",
       "year": 2026,
       "authors": "Angen Ye, Boyuan Wang, Chaojun Ni, Guan Huang, Guosheng Zhao, Hao Li, Hengtao Li, Jie Li, Jindi Lv, Jingyu Liu, Min Cao, Peng Li, Qiuping Deng, Wenjun Mei, Xiaofeng Wang, Xinze Chen, Xinyu Zhou, Yang Wang, Yifan Chang, Yifan Li, Yukun Zhou, Yun Ye, Zhichao Liu, Zheng Zhu",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-03",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.17240",
@@ -541,12 +612,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Hyperagents",
       "year": 2026,
       "authors": "Jenny Zhang, Bingchen Zhao, Wannan Yang, Jakob Foerster, Jeff Clune, Minqi Jiang, Sam Devlin, Tatiana Shavrina",
       "topics": [
-        "vla"
+        "agent-systems"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-28",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.19461",
@@ -567,12 +641,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "I-JEPA",
       "year": 2023,
       "authors": "Mahmoud Assran, Quentin Duval, Ishan Misra, Piotr Bojanowski, Pascal Vincent, Michael Rabbat, Yann LeCun, Nicolas Ballas",
       "topics": [
-        "vla"
+        "representation-learning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-24",
       "readDate": "",
       "doi": "10.48550/arXiv.2301.08243",
@@ -593,12 +670,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "LaST0.5",
       "year": 2026,
       "authors": "Xuheng Zhang, Yiming Zhang, Jialin Gao, Hao Chen, Jiaming Liu, Ji Li, Runzhong Huang, Yinxi Wang, Chenyang Gu, Zihan Yang, Yaowei Liu, Zhonghao Yan, Ziyu Guo, Renrui Zhang, Peng Jia, Pheng-Ann Heng, Shanghang Zhang",
       "topics": [
-        "vla"
+        "world-models",
+        "reasoning-planning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-15",
       "readDate": "",
       "doi": "10.48550/arXiv.2611.14048",
@@ -619,12 +700,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "LaWAM",
       "year": 2026,
       "authors": "Jialei Chen, Kai Wang, Kang Chen, Shuaihang Chen, Feng Gao, Wenhao Tang, Zhiyuan Li, Weilin Liu, Zhuyu Yao, Boxun Li, Yuanbo Xu, Chao Yu",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-06",
       "readDate": "",
       "doi": "10.48550/arXiv.2606.15768",
@@ -645,12 +730,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "LeJEPA",
       "year": 2025,
       "authors": "Randall Balestriero, Yann LeCun",
       "topics": [
-        "vla"
+        "representation-learning",
+        "foundations"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-15",
       "readDate": "",
       "doi": "10.48550/arXiv.2511.08544",
@@ -671,12 +760,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "MEM",
       "year": 2026,
       "authors": "Marcel Torne, Karl Pertsch, Homer Walke, Kyle Vedder, Suraj Nair, Brian Ichter, Allen Z. Ren, Haohuan Wang, Jiaming Tang, Kyle Stachowicz, Karan Dhabalia, Michael Equi, Quan Vuong, Jost Tobias Springenberg, Sergey Levine, Chelsea Finn, Danny Driess",
       "topics": [
-        "vla"
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-05",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.03596",
@@ -697,12 +789,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "MemoryVLA",
       "year": 2026,
       "authors": "Hao Shi, Bin Xie, Yingfei Liu, Lin Sun, Fengrong Liu, Tiancai Wang, Erjin Zhou, Haoqiang Fan, Xiangyu Zhang, Gao Huang",
       "topics": [
-        "vla"
+        "vision-language-action",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-04",
       "readDate": "",
       "doi": "10.48550/arXiv.2508.19236",
@@ -723,12 +819,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "MolmoB0T",
       "year": 2026,
       "authors": "Abhay Deshpande, Maya Guru, Rose Hendrix, Snehal Jauhri, Ainaz Eftekhar, Rohun Tripathi, Max Argus, Jordi Salvador, Haoquan Fang, Matthew Wallingford, Wilbert Pumacay, Yejin Kim, Quinn Pfeifer, Ying-Chun Lee, Piper Wolters, Omar Rayyan, Mingtong Zhang, Jiafei Duan, Karen Farley, Winson Han, Eli Vanderbilt, Dieter Fox, Ali Farhadi, Georgia Chalvatzaki, Dhruv Shah, Ranjay Krishna",
       "topics": [
-        "vla"
+        "datasets",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-11",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.16861",
@@ -749,12 +849,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Motus",
       "year": 2025,
       "authors": "Hongzhe Bi, Hengkai Tan, Shenghao Xie, Zeyuan Wang, Shuhe Huang, Haitian Liu, Ruowen Zhao, Yao Feng, Chendong Xiang, Yinze Rong, Hongyan Zhao, Hanyu Liu, Zhizhong Su, Lei Ma, Hang Su, Jun Zhu",
       "topics": [
-        "vla"
+        "world-models",
+        "vision-language-action"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-02",
       "readDate": "",
       "doi": "10.48550/arXiv.2512.13030",
@@ -775,12 +879,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "PAD",
       "year": 2024,
       "authors": "Yanjiang Guo, Yucheng Hu, Jianke Zhang, Yen-Jen Wang, Xiaoyu Chen, Chaochao Lu, Jianyu Chen",
       "topics": [
-        "vla"
+        "robot-control",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-29",
       "readDate": "",
       "doi": "10.48550/arXiv.2411.18179",
@@ -805,8 +913,12 @@
       "year": 2018,
       "authors": "Kurtland Chua, Roberto Calandra, Rowan McAllister, Sergey Levine",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-10",
       "readDate": "",
       "doi": "10.48550/arXiv.1805.12114",
@@ -831,8 +943,12 @@
       "year": 2019,
       "authors": "Danijar Hafner, Timothy Lillicrap, Ian Fischer, Ruben Villegas, David Ha, Honglak Lee, James Davidson",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-11",
       "readDate": "",
       "doi": "10.48550/arXiv.1811.04551",
@@ -853,12 +969,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "PlayWorld",
       "year": 2026,
       "authors": "Tenny Yin, Zhiting Mei, Zhonghe Zheng, Miyu Yamane, David Wang, Jade Sceats, Samuel M. Bateman, Lihan Zha, Apurva Badithela, Ola Shorinwa, Anirudha Majumdar",
       "topics": [
-        "vla"
+        "world-models",
+        "model-based-rl"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-11",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.09030",
@@ -879,12 +999,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "PointWorld",
       "year": 2026,
       "authors": "Wenlong Huang, Yu-Wei Chao, Arsalan Mousavian, Ming-Yu Liu, Dieter Fox, Kaichun Mo, Li Fei-Fei",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-07",
       "readDate": "",
       "doi": "10.48550/arXiv.2601.03782",
@@ -905,12 +1029,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "RLT",
       "year": 2026,
       "authors": "Charles Xu, Jost Tobias Springenberg, Michael Equi, Ali Amin, Adnan Esmail, Sergey Levine, Liyiming Ke",
       "topics": [
-        "vla"
+        "reinforcement-learning",
+        "vision-language-action"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-17",
       "readDate": "",
       "doi": "10.48550/arXiv.2604.23073",
@@ -931,12 +1059,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "RoboFlamingo",
       "year": 2024,
       "authors": "Xinghang Li, Minghuan Liu, Hanbo Zhang, Cunjun Yu, Jie Xu, Hongtao Wu, Chilam Cheang, Ya Jing, Weinan Zhang, Huaping Liu, Hang Li, Tao Kong",
       "topics": [
-        "vla"
+        "vision-language-action",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-01",
       "readDate": "",
       "doi": "10.48550/arXiv.2311.01378",
@@ -957,12 +1089,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "RoboMME",
       "year": 2026,
       "authors": "Yinpei Dai, Hongze Fu, Jayjun Lee, Yuejiang Liu, Haoran Zhang, Jianing Yang, Chelsea Finn, Nima Fazeli, Joyce Chai",
       "topics": [
-        "vla"
+        "evaluation",
+        "vision-language-action"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-30",
       "readDate": "",
       "doi": "10.48550/arXiv.2603.04639",
@@ -983,12 +1119,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "SAM3",
       "year": 2026,
       "authors": "Nicolas Carion, Laura Gustafson, Yuan-Ting Hu, Shoubhik Debnath, Ronghang Hu, Didac Suris, Chaitanya Ryali, Kalyan Vasudev Alwala, Haitham Khedr, Andrew Huang, Jie Lei, Tengyu Ma, Baishan Guo, Arpit Kalla, Markus Marks, Joseph Greer, Meng Wang, Peize Sun, Roman Rädle, Triantafyllos Afouras, Effrosyni Mavroudi, Katherine Xu, Tsung-Han Wu, Yu Zhou, Liliane Momeni, Rishi Hazra, Shuangrui Ding, Sagar Vaze, Francois Porcher, Feng Li, Siyuan Li, Aishwarya Kamath, Ho Kei Cheng, Piotr Dollár, Nikhila Ravi, Kate Saenko, Pengchuan Zhang, Christoph Feichtenhofer",
       "topics": [
-        "vla"
+        "visual-perception",
+        "evaluation"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-07",
       "readDate": "",
       "doi": "10.48550/arXiv.2511.16719",
@@ -1009,12 +1149,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "Show-Harness",
       "year": 2026,
       "authors": "Yanzhe Chen, Zechen Bai, Zhijun Cao, Wenzheng Zeng, Kevin Qinghong Lin, Yiqi Lin, Guoqiang Liang, Kevin Yuchen Ma, Qiming Huang, Mike Zheng Shou",
       "topics": [
-        "vla"
+        "robot-control",
+        "agent-systems"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-01",
       "readDate": "",
       "doi": "10.48550/ARXIV.2609.10522",
@@ -1035,12 +1179,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "SF",
       "year": 2025,
       "authors": "Fuhao Li, Wenxuan Song, Han Zhao, Jingbo Wang, Pengxiang Ding, Donglin Wang, Long Zeng, Haoang Li",
       "topics": [
-        "vla"
+        "vision-language-action",
+        "representation-learning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-09",
       "readDate": "",
       "doi": "10.48550/arXiv.2510.12276",
@@ -1061,12 +1209,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "StressDream",
       "year": 2026,
       "authors": "Junwon Seo, Sushant Veer, Ran Tian, Wenhao Ding, Apoorva Sharma, Karen Leung, Edward Schmerling, Marco Pavone, Andrea Bajcsy",
       "topics": [
-        "vla"
+        "world-models",
+        "evaluation"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-19",
       "readDate": "",
       "doi": "10.48550/ARXIV.2606.00267",
@@ -1087,12 +1239,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "SyncWorld",
       "year": 2026,
       "authors": "Yuncong Yang, Zhengtao Han, Furkan Ozyurt, Zeyuan Yang, Han Yang, Junyi Cao, Haoyu Zhen, Yilun Du, Chuang Gan",
       "topics": [
-        "vla"
+        "world-models",
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-07",
       "readDate": "",
       "doi": "10.48550/arXiv.2609.09155",
@@ -1113,12 +1269,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "TD-MPC2",
       "year": 2024,
       "authors": "Nicklas Hansen, Hao Su, Xiaolong Wang",
       "topics": [
-        "vla"
+        "model-based-rl",
+        "world-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-22",
       "readDate": "",
       "doi": "10.48550/arXiv.2310.16828",
@@ -1139,12 +1299,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "UWM",
       "year": null,
       "authors": "Chuning Zhu, Raymond Yu, Siyuan Feng, Benjamin Burchfiel, Paarth Shah, Abhishek Gupta",
       "topics": [
-        "vla"
+        "world-models",
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-30",
       "readDate": "",
       "doi": "",
@@ -1165,12 +1329,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "UniPi",
       "year": null,
       "authors": "Yilun Du, Mengjiao Yang, Bo Dai, Hanjun Dai, Ofir Nachum, Joshua B Tenenbaum, Dale Schuurmans, Pieter Abbeel",
       "topics": [
-        "vla"
+        "reasoning-planning",
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-28",
       "readDate": "",
       "doi": "",
@@ -1191,12 +1359,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "UniSim",
       "year": 2024,
       "authors": "Sherry Yang, Yilun Du, Kamyar Ghasemipour, Jonathan Tompson, Leslie Kaelbling, Dale Schuurmans, Pieter Abbeel",
       "topics": [
-        "vla"
+        "world-models",
+        "generative-models"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-23",
       "readDate": "",
       "doi": "10.48550/arXiv.2310.06114",
@@ -1217,12 +1389,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "V-JEPA",
       "year": 2024,
       "authors": "Adrien Bardes, Quentin Garrido, Jean Ponce, Xinlei Chen, Michael Rabbat, Yann LeCun, Mahmoud Assran, Nicolas Ballas",
       "topics": [
-        "vla"
+        "representation-learning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-28",
       "readDate": "",
       "doi": "10.48550/arXiv.2404.08471",
@@ -1249,6 +1424,9 @@
       "topics": [
         "basic"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-08-28",
       "readDate": "2026-08-28",
       "doi": "10.48550/arXiv.1312.6114",
@@ -1269,12 +1447,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "VFlash",
       "year": null,
       "authors": "Yu-Cheng Chou, Shihao Wang, Jin Huang, Chi-Pin Huang, Chiao-An Yang, Xianzhe Fan, Jing Wang, Zhiqi Li, Yuanguo Kuang, Ruijie Zheng, Johan Bjorck, Sifei Liu, Hang Su, Abhishek Badki, Lei Zhang, Alan Yuille, Linxi Fan, Jan Kautz, Zhiding Yu",
       "topics": [
-        "vla"
+        "reasoning-planning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-06",
       "readDate": "",
       "doi": "",
@@ -1295,12 +1476,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "VPP",
       "year": 2025,
       "authors": "Yucheng Hu, Yanjiang Guo, Pengchao Wang, Xiaoyu Chen, Yen-Jen Wang, Jianke Zhang, Koushil Sreenath, Chaochao Lu, Jianyu Chen",
       "topics": [
-        "vla"
+        "robot-control",
+        "representation-learning"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-29",
       "readDate": "",
       "doi": "10.48550/arXiv.2412.14803",
@@ -1327,6 +1512,9 @@
       "topics": [
         "world model"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-10",
       "readDate": "",
       "doi": "10.5281/zenodo.1207631",
@@ -1347,12 +1535,16 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "WorldVLA",
       "year": 2025,
       "authors": "Jun Cen, Chaohui Yu, Hangjie Yuan, Yuming Jiang, Siteng Huang, Jiayan Guo, Xin Li, Yibing Song, Hao Luo, Fan Wang, Deli Zhao, Hao Chen",
       "topics": [
-        "vla"
+        "world-models",
+        "vision-language-action"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-02",
       "readDate": "",
       "doi": "10.48550/arXiv.2506.21539",
@@ -1373,12 +1565,15 @@
       "status": "inbox",
       "readingLevel": "",
       "paperRole": "",
-      "atlasLabel": "",
+      "atlasLabel": "WorkspaceModels",
       "year": 2026,
       "authors": "Nitish Dashora, Douglas Chen, Idan Shenfeld, John Marangola, Pulkit Agrawal, Max Simchowitz",
       "topics": [
-        "vla"
+        "robot-control"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-11-09",
       "readDate": "",
       "doi": "10.48550/arXiv.2609.20820",
@@ -1403,8 +1598,12 @@
       "year": 2025,
       "authors": "Physical Intelligence, Ali Amin, Raichelle Aniceto, Ashwin Balakrishna, Kevin Black, Ken Conley, Grace Connors, James Darpinian, Karan Dhabalia, Jared DiCarlo, Danny Driess, Michael Equi, Adnan Esmail, Yunhao Fang, Chelsea Finn, Catherine Glossop, Thomas Godden, Ivan Goryachev, Lachy Groom, Hunter Hancock, Karol Hausman, Gashon Hussein, Brian Ichter, Szymon Jakubczak, Rowan Jen, Tim Jones, Ben Katz, Liyiming Ke, Chandra Kuchi, Marinda Lamb, Devin LeBlanc, Sergey Levine, Adrian Li-Bell, Yao Lu, Vishnu Mano, Mohith Mothukuri, Suraj Nair, Karl Pertsch, Allen Z. Ren, Charvi Sharma, Lucy Xiaoyang Shi, Laura Smith, Jost Tobias Springenberg, Kyle Stachowicz, Will Stoeckle, Alex Swerdlow, James Tanner, Marcel Torne, Quan Vuong, Anna Walling, Haohuan Wang, Blake Williams, Sukwon Yoo, Lili Yu, Ury Zhilinsky, Zhiyuan Zhou",
       "topics": [
-        "vla"
+        "reinforcement-learning",
+        "vision-language-action"
       ],
+      "methods": [],
+      "tasks": [],
+      "benchmarks": [],
       "created": "2026-10-15",
       "readDate": "",
       "doi": "10.48550/arXiv.2511.14759",

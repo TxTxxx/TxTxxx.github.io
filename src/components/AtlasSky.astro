@@ -1,0 +1,61 @@
+---
+import { mulberry32 } from "../lib/atlas-demo.js";
+
+// Static engraved meridians and distant grains stay outside the interactive scene.
+const random = mulberry32(117);
+const grains = Array.from({ length: 3 }, (_, level) =>
+  Array.from({ length: [330, 72, 14][level] }, () =>
+    `M${Math.round(random()*860)} ${Math.round(random()*640)}h.01`).join("")
+);
+const lines = Array.from({length:15}, (_,i) => i-7);
+const cross = "M0 -7 Q.5 -.6 5 0 Q.5 .6 0 7 Q-.5 .6 -5 0 Q-.5 -.6 0 -7Z";
+---
+<div class="atlas-sky" aria-hidden="true">
+  <svg class="chart" viewBox="0 0 1400 900" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".7">
+    <g transform="rotate(-11 700 400)">
+      {lines.map(i => <path vector-effect="non-scaling-stroke" d={`M${700+i*90} -400 Q${700+i*190} 400 ${700+i*90} 1300`} />)}
+      {lines.map(i => <path vector-effect="non-scaling-stroke" d={`M-300 ${420+i*87} Q700 ${420+i*163} 1700 ${420+i*87}`} />)}
+    </g>
+    <path d="M-170 470 Q700 1050 1550 90" vector-effect="non-scaling-stroke" stroke-dasharray="2 6" stroke-width="1.4"/>
+  </svg>
+  <svg class="sky-dust" width="100%" height="100%">
+    <defs>
+      <pattern id="sky-print" width="860" height="640" patternUnits="userSpaceOnUse">
+        {grains.map((d, i) => <path d={d} stroke="currentColor" stroke-linecap="round" stroke-width={[.85,1.35,2.1][i]} opacity={[.56,.7,.86][i]}/>)}
+        {Array.from({length:8}, (_,i) => <path d={cross} fill="currentColor" transform={`translate(${(random()*860).toFixed()} ${(random()*640).toFixed()}) scale(${i % 3 === 0 ? .85 : .5})`}/>)}
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#sky-print)"/>
+  </svg>
+  <div class="sky-ridge"></div>
+</div>
+<style>
+  .atlas-sky,.chart,.sky-ridge,.sky-dust { position:absolute; inset:0; pointer-events:none; }
+  .atlas-sky { overflow:hidden;
+    background:radial-gradient(ellipse at 56% 44%, #fffaf1b3, transparent 68%),
+      linear-gradient(175deg,#d9dfdf 0%, #efebde 34%, #f5e9d6 80%, #f8dfbf 100%); }
+  .chart { width:100%; height:100%; color:#465d73; opacity:.15; mask-image:linear-gradient(#000 10%,#0007 45%,#000 65%,transparent 99%); }
+  .sky-dust { color:#475670; opacity:.36; }
+  .sky-ridge { top:auto; height:clamp(4.5rem,19vh,24vw); background:url("/images/tape-shelf/orbits-square.avif") center bottom / 100% 355% no-repeat;
+    mask-image:linear-gradient(transparent,#000 43%); mix-blend-mode:multiply; }
+  :global(html[data-theme="dark"]) .atlas-sky {
+    background:radial-gradient(ellipse farthest-corner at 22% 64%,#19344c88,transparent 65%),
+      radial-gradient(ellipse at 73% 77%,#48335859,transparent 56%),
+      linear-gradient(176deg,#070f20,#101e36 61%,#232b4a 82%,#714853 96%,#b6745c);
+  }
+  :global(html[data-theme="dark"]) .sky-dust { color:#e4eeff; opacity:.73; }
+  :global(html[data-theme="dark"]) .chart { color:#91aecb; opacity:.2; }
+  :global(html[data-theme="dark"]) .sky-ridge { filter:grayscale(.45) saturate(.65) contrast(1.4); }
+  :global(.atlas[data-in-cluster]) .chart, :global(.atlas[data-in-cluster]) .sky-ridge { opacity:.26; }
+  :global(.atlas[data-in-cluster]) .sky-dust { opacity:.25; }
+  @media(max-aspect-ratio:1/1) {
+    .chart { width:150%; left:-25%; }
+    .sky-ridge { height:clamp(5rem,17svh,13rem); background-size:max(100%,44rem) 355%; background-position:20% bottom; }
+  }
+  @media(max-height:520px) {
+    .sky-ridge { height:15vh; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .chart,.sky-dust,.sky-ridge { transition:opacity .48s ease; }
+  }
+</style>

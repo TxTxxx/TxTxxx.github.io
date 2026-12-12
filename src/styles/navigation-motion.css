@@ -12,10 +12,8 @@
     animation-duration:360ms;
     animation-timing-function:cubic-bezier(.24,.06,.18,1);
   }
-  /* The shelf and reader prints have different insets. Swap them on the same
-     frame while the group keeps moving, so the lettering stays single. */
+  /* On opening, exchange the two prints on a single frame. */
   html[data-sleeve-motion="open"] { --book-handoff:linear(0, 0 66%, 1 66%, 1); }
-  html[data-sleeve-motion="close"] { --book-handoff:linear(0, 0 33%, 1 33%, 1); }
   ::view-transition-old(edition-jacket) {
     animation:page-out 360ms var(--book-handoff, step-end) both;
     mix-blend-mode:normal;
@@ -26,7 +24,40 @@
   }
   ::view-transition-old(edition-jacket):only-child { animation:page-out 175ms ease-out both; }
   ::view-transition-new(edition-jacket):only-child { animation:page-in 175ms ease-out both; }
+
   .archive-entry-fallback .site-shell { animation:page-in 150ms ease-out; }
 }
 @keyframes page-in { from { opacity:0; } to { opacity:1; } }
 @keyframes page-out { from { opacity:1; } to { opacity:0; } }
+
+:where([data-row-title], #reading-title) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(reading-title) {
+    z-index: 2;
+    animation-duration: 360ms;
+    animation-timing-function: cubic-bezier(.22,.7,.22,1);
+  }
+  ::view-transition-old(reading-title), ::view-transition-new(reading-title) {
+    height: 100%;
+    object-fit: contain;
+    object-position: left center;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(reading-title) { animation: page-out 150ms ease-out 75ms both; }
+  ::view-transition-new(reading-title) { animation: page-in 185ms ease-out 95ms both; }
+
+  ::view-transition-group(radar-plate) {
+    animation-duration: 330ms;
+    animation-timing-function: cubic-bezier(.22,.7,.22,1);
+  }
+  ::view-transition-image-pair(radar-plate) { background: white; }
+  ::view-transition-old(radar-plate), ::view-transition-new(radar-plate) {
+    height:100%; object-fit:contain; mix-blend-mode:normal; animation:none;
+  }
+  ::view-transition-new(radar-plate):not(:only-child) { animation:page-in 330ms step-end both; }
+}

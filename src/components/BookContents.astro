@@ -3,21 +3,24 @@ import type { MarkdownHeading } from "astro";
 
 interface Props {
   headings: MarkdownHeading[];
-  photos?: boolean;
+  photoContents?: { slug: string; text: string }[];
 }
 
-const { headings, photos = false } = Astro.props;
+const { headings, photoContents = [] } = Astro.props;
 const primary = headings.filter(heading => heading.depth <= 2);
-const sections = primary.length ? primary : headings.filter(heading => heading.depth === headings[0]?.depth);
+const sections = headings.length
+  ? (primary.length ? primary : headings.filter(heading => heading.depth === headings[0].depth))
+  : photoContents;
+const contentsTitle = headings.length ? "本篇目录" : "现场影像索引";
 ---
 
-{(sections.length > 0 || photos) && (
-  <aside class="book-index" data-book-index hidden={!sections.length}>
+{(sections.length > 0) && (
+  <aside class="book-index" data-book-index>
     <details>
-      <summary><span>{photos && !sections.length ? "现场影像索引" : "本篇目录"}</span><i aria-hidden="true"></i></summary>
-      <nav aria-label={photos && !sections.length ? "现场影像索引" : "本篇目录"}>
+      <summary><span>{contentsTitle}</span><i aria-hidden="true"></i></summary>
+      <nav aria-label={contentsTitle}>
         <ol>
-          {sections.map(section => <li><a href={`#${section.slug}`}>{section.text}</a></li>)}
+          {sections.map(section => <li><a data-reader-entry href={`#${section.slug}`}>{section.text}</a></li>)}
         </ol>
       </nav>
     </details>
@@ -25,8 +28,7 @@ const sections = primary.length ? primary : headings.filter(heading => heading.d
 )}
 
 <style>
-  .book-index { min-width: 0; align-self: start; position: sticky; top: 6rem; }
-  .book-index[hidden] { display: none; }
+  .book-index { width: min(100%, 53rem); margin: 0 auto 1rem; }
   details { border-block: 1px solid var(--line); }
   summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.9rem; cursor: pointer; color: var(--text); font: 650 .87rem/1.4 var(--sans); }
   summary::-webkit-details-marker { display: none; }
@@ -39,78 +41,22 @@ const sections = primary.length ? primary : headings.filter(heading => heading.d
   li { counter-increment: book-section; }
   a { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .2rem; align-items: baseline; padding: .37rem .15rem .37rem .28rem; border-left: 2px solid transparent; color: var(--muted); font: 400 .85rem/1.55 var(--sans); overflow-wrap: anywhere; }
   a::before { content: counter(book-section, decimal-leading-zero); color: var(--muted); font: .68rem var(--mono); }
-  a[aria-current="location"] { color: var(--accent); border-color: currentColor; }
   a:hover, a:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
   a:focus-visible { outline-offset: -1px; }
   @media (max-width: 840px) {
-    .book-index { position: static; }
     nav { max-height: 19rem; padding-inline: .3rem; }
     a { min-height: 2.75rem; align-content: center; font-size: .94rem; }
   }
 </style>
 
 <script>
-  const index = document.querySelector<HTMLElement>("[data-book-index]");
-  const body = document.querySelector<HTMLElement>(".post-body");
-  if (index && body) {
-    const details = index.querySelector("details")!;
-    const wide = window.matchMedia("(min-width: 841px)");
-    // A photo diary uses the author's existing captions when it has no text headings.
-    if (index.hidden) {
-      const list = index.querySelector("ol")!;
-      body.querySelectorAll<HTMLElement>("figure").forEach((figure, i) => {
-        const text = figure.querySelector("figcaption")?.textContent?.trim();
-        if (!text) return;
-        if (!figure.id) {
-          let id = `field-plate-${i + 1}`;
-          while (document.getElementById(id)) id += "-photo";
-          figure.id = id;
-        }
-        const entry = document.createElement("li");
-        const link = document.createElement("a");
-        link.href = `#${figure.id}`;
-        link.textContent = text;
-        entry.append(link);
-        list.append(entry);
-      });
-      index.hidden = !list.children.length;
+  // A KaTeX heading has visual and spoken trees. Use a single formula in both menus.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-book-index] [data-reader-entry]")) {
+    const heading = document.getElementById(link.getAttribute("href")!.slice(1));
+    if (heading?.querySelector(".katex")) {
+      const copy = heading.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll(".katex").forEach(math => math.replaceWith(math.querySelector("annotation")?.textContent || ""));
+      link.textContent = copy.textContent;
     }
-
-    details.open = wide.matches;
-    wide.addEventListener("change", () => { details.open = wide.matches; });
-    const targets = [...index.querySelectorAll<HTMLAnchorElement>("nav a")].flatMap(link => {
-      const target = document.getElementById(link.getAttribute("href")!.slice(1));
-      if (!target) return [];
-      // KaTeX headings contain both a visual tree and a spoken formula.
-      if (target.querySelector(".katex")) {
-        const copy = target.cloneNode(true) as HTMLElement;
-        copy.querySelectorAll(".katex").forEach(math => math.replaceWith(math.querySelector("annotation")?.textContent || ""));
-        link.textContent = copy.textContent;
-      }
-      return [{ link, target }];
-    });
-
-    const update = () => {
-      let active: HTMLAnchorElement | undefined;
-      for (const { link, target } of targets) {
-        if (target.getBoundingClientRect().top > 155) break;
-        active = link;
-      }
-      for (const { link } of targets) {
-        if (link === active) link.setAttribute("aria-current", "location");
-        else if (link.hasAttribute("aria-current")) link.removeAttribute("aria-current");
-      }
-    };
-    // No animation loop while the reader is stationary.
-    let scheduled = false;
-    const queueUpdate = () => {
-      if (scheduled || index.hidden) return;
-      scheduled = true;
-      requestAnimationFrame(() => { scheduled = false; update(); });
-    };
-    window.addEventListener("scroll", queueUpdate, { passive: true });
-    window.addEventListener("resize", queueUpdate);
-    window.addEventListener("pageshow", queueUpdate);
-    update();
   }
 </script>

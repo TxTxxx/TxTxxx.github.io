@@ -111,3 +111,22 @@ html[data-theme="dark"] .astro-code span {
 
 :root { --seal:#9d402b; }
 :root[data-theme="dark"] { --seal:#f2a080; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Capture the header and any active page-transition title in the same sheet as the page. */
+  :root[data-theme-reveal] .site-header,
+  :root[data-theme-reveal] [style*="view-transition-name"] { view-transition-name: none !important; }
+  :root[data-theme-reveal]::view-transition-group(root),
+  :root[data-theme-reveal]::view-transition-old(root),
+  :root[data-theme-reveal]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  :root[data-theme-reveal="dark"]::view-transition-new(root),
+  :root[data-theme-reveal="light"]::view-transition-old(root) {
+    z-index: 1;
+    animation: nightfall 420ms cubic-bezier(.42,0,.2,1) both;
+  }
+  :root[data-theme-reveal="light"]::view-transition-old(root) { animation-direction: reverse; }
+  @keyframes nightfall {
+    from { clip-path: circle(0 at var(--reveal-origin)); }
+    to { clip-path: circle(var(--reveal-radius) at var(--reveal-origin)); }
+  }
+}

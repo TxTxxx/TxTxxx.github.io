@@ -4,12 +4,25 @@ import rehypeKatex from "rehype-katex";
 import remarkAddenda from "./src/lib/remark-addenda.mjs";
 import rehypeBlogTitle from "./src/lib/rehype-blog-title.mjs";
 import rehypeBlogImages from "./src/lib/rehype-blog-images.mjs";
+import rehypePaperFigures from "./src/lib/rehype-paper-figures.mjs";
 import { imageRevision } from "./src/lib/image-revision.mjs";
 import { cp, access } from "node:fs/promises";
 
 export default defineConfig({
   site: "https://txtxx.me",
   output: "static",
+  vite: {
+    build: {
+      rollupOptions: {
+        output: {
+          // Cache Three's geometry separately from the Atlas WebGL renderer.
+          manualChunks(id) {
+            if (id.endsWith("/three/build/three.core.js")) return "three-core";
+          }
+        }
+      }
+    }
+  },
   integrations: [{
     name: "blog-image-assets",
     hooks: {
@@ -28,6 +41,6 @@ export default defineConfig({
       defaultColor: false
     },
     remarkPlugins: [remarkMath, remarkAddenda],
-    rehypePlugins: [rehypeKatex, rehypeBlogTitle, [rehypeBlogImages, { revision: imageRevision() }]]
+    rehypePlugins: [rehypeKatex, rehypeBlogTitle, [rehypeBlogImages, { revision: imageRevision() }], rehypePaperFigures]
   }
 });

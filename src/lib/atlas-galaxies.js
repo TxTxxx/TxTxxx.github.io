@@ -8,19 +8,23 @@ export function galaxyPosition(field, radialFraction, arm, angularOffset = 0, he
     .applyEuler(field.rotation).add(field.center);
 }
 
-// Use this geometry for the WebGL disc, its stardust, and the static projection.
-export function layoutGalaxies(data) {
-  const positions = new Map(data.nodes.map(node => [node.id, new Vector3(node.x, node.y, node.z)]));
-  const paperFields = data.clusters.map((cluster, index) => {
+export function galaxyFields(data) {
+  return data.clusters.map((cluster, index) => {
     const members = data.nodes.filter(node => node.kind === "personal" && node.cluster === cluster.id);
     return {
       cluster, members,
       center: new Vector3(...cluster.center),
       radius: Math.max(2.3, Math.min(17, Math.sqrt(members.length) * 1.65)),
-      armCount: members.length >= 80 ? 3 : 2,
-      rotation: new Euler(0.74 - (index % 3) * 0.13, 0.18, 0.30 - index * 0.61, "ZXY")
+      armCount: members.length >= 80 || cluster.id === "action" ? 3 : 2,
+      rotation: new Euler(0.96 - (index % 4) * 0.22, 0.18, 0.30 - index * 0.61, "ZXY")
     };
   }).filter(field => field.members.length);
+}
+
+// Compute the spiral once at build time for both the WebGL and static views.
+export function layoutGalaxies(data) {
+  const positions = new Map(data.nodes.map(node => [node.id, new Vector3(node.x, node.y, node.z)]));
+  const paperFields = galaxyFields(data);
   for (const field of paperFields) {
     const arms = Array.from({ length: field.armCount }, () => []);
     for (const [i, node] of field.members.entries()) {

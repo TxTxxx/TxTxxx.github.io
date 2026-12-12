@@ -1,18 +1,35 @@
 ---
-import "katex/dist/katex.min.css";
-import { render, type CollectionEntry } from "astro:content";
+import "../styles/radar.css";
+import MathStyles from "./MathStyles.astro";
+import { getEntry, render, type CollectionEntry } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { getSpecialVolume } from "../data/tapes";
+import { editionPapers } from "../lib/papers";
+import { atlasPaperHref } from "../lib/atlas-papers";
+import ReadingHeader from "./ReadingHeader.astro";
+import BookContents from "./BookContents.astro";
+import ReadingLightbox from "./ReadingLightbox.astro";
 
 interface Props {
   entry: CollectionEntry<"paperDeepDives">;
 }
 
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 const sections = [...(entry.body || "").matchAll(/<section[^>]*id="([^"]+)"[^>]*>[\s\S]*?<h2>([\s\S]*?)<\/h2>/g)]
-  .map(match => ({ id: match[1], title: match[2].replace(/<[^>]*>/g, "") }));
+  .map(match => ({ depth: 2, slug: match[1], text: match[2].replace(/<[^>]*>/g, "") }));
+if (!sections.length) {
+  sections.push(...headings);
+}
 const editionDate = entry.data.date.toISOString().slice(0, 10);
+const issue = await getEntry("paperRadar", editionDate + (entry.id.endsWith("-preview") ? "-preview" : ""));
+const issueHref = issue && (!issue.data.draft || entry.data.draft) ? `/papers/${issue.id}/` : undefined;
+const [, month, day] = editionDate.split("-");
+const issueLabel = `${Number(month)} 月 ${Number(day)} 日${issueHref ? "刊" : ""}`;
 const canonicalPath = `/papers/deep-dive/${entry.id}/`;
+// A guide may link to a conference PDF while the issue cites the arXiv version.
+const listedPaper = issue && editionPapers(issue).find(paper => paper.guide_url === canonicalPath);
+const atlasHref = atlasPaperHref(entry.data.paper_url) || (listedPaper && atlasPaperHref(listedPaper.url));
 const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
   month: "long",
@@ -28,133 +45,119 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   canonicalPath={canonicalPath}
   image={entry.data.hero_image}
 >
-  <header class="deep-hero">
-    <nav class="guide-backlinks" aria-label="返回论文栏目">
-      <a class="back-link" href="/papers/">← 最新一期 Paper Radar</a>
-      <a class="back-link" href="/papers/deep-dive/">导读归档</a>
+  <MathStyles slot="head" html={entry.rendered?.html} />
+  <Fragment slot="reading-header">
+    <nav class="radar-library" aria-label="返回论文栏目">
+      <a href={issueHref || "/papers/"}>← Paper Radar</a>
+      <a data-reading-back="返回导读归档" href="/papers/deep-dive/">导读归档</a>
     </nav>
-    <div class="deep-label"><span>自动导读</span><time datetime={editionDate}>{formattedDate}</time><span>{entry.data.reading_time}</span></div>
-    <h1>{entry.data.title}</h1>
-    <p class="paper-title">{entry.data.paper_title}</p>
-    <div class="guide-intro">
-      <p class="hero-summary">{entry.data.summary}</p>
-      <dl class="hero-meta">
-        <div><dt>作者</dt><dd>{entry.data.authors}</dd></div>
-        <div><dt>机构</dt><dd>{entry.data.institutions}</dd></div>
-        <div><dt>出处</dt><dd>{entry.data.venue}</dd></div>
-      </dl>
+    <ReadingHeader title="Paper Radar" edition={issueLabel} editionHref={issueHref} stock={getSpecialVolume("radar").stock} volume="radar-archive" />
+  </Fragment>
+  <header class="deep-hero">
+    <div class="guide-masthead">
+      <div class="guide-title">
+        <div class="deep-label"><span>自动导读</span><time datetime={editionDate}>{formattedDate}</time><span>{entry.data.reading_time}</span></div>
+        <h1 id="reading-title">{entry.data.title}</h1>
+        <p class="paper-title">{entry.data.paper_title}</p>
+      </div>
     </div>
-    <div class="source-actions">
-      <a class="button-link" href={entry.data.paper_url} target="_blank" rel="noreferrer">打开原论文 PDF</a>
-      {entry.data.project_url && (
-        <a class="button-link ghost" href={entry.data.project_url} target="_blank" rel="noreferrer">项目主页</a>
-      )}
+    <div class="guide-intro">
+      <div>
+        <p class="hero-summary">{entry.data.summary}</p>
+        <p class="guide-credit">由 Codex 整理，供初读参考。{atlasHref
+          ? <a href={atlasHref}>在 Atlas 中查看这篇论文 →</a>
+          : <Fragment>我的公开阅读笔记见 <a href="/atlas/">Atlas 阅读图谱</a>。</Fragment>}</p>
+      </div>
+      <div>
+        <nav class="source-actions" aria-label="论文资源">
+          <a href={entry.data.paper_url} target="_blank" rel="noreferrer">原论文 PDF ↗</a>
+          {entry.data.project_url && <a href={entry.data.project_url} target="_blank" rel="noreferrer">项目主页 ↗</a>}
+        </nav>
+        <details class="citation">
+          <summary>作者与出处</summary>
+          <dl class="hero-meta">
+            <div><dt>作者</dt><dd>{entry.data.authors}</dd></div>
+            <div><dt>机构</dt><dd>{entry.data.institutions}</dd></div>
+            <div><dt>出处</dt><dd>{entry.data.venue}</dd></div>
+          </dl>
+        </details>
+      </div>
     </div>
   </header>
 
-  <div class="deep-layout">
-    <aside class="deep-nav">
-      <div class="eyebrow">阅读路线</div>
-      <nav aria-label="主推导读目录">
-        {sections.map(section => <a href={`#${section.id}`}>{section.title}</a>)}
-      </nav>
-      <p>由 Codex 整理，供初读参考；不代表我已读完。我的公开阅读笔记见 <a href="/atlas/">Atlas 阅读图谱</a>。</p>
-    </aside>
-
-    <article class="deep-copy">
+  <div class="deep-layout" data-reader-start>
+    <BookContents headings={sections} />
+    <article class="deep-copy" data-reading-images>
       <Content />
     </article>
   </div>
+  <ReadingLightbox />
 </BaseLayout>
 
 <style>
-  .deep-hero {
-    max-width: 64rem;
-    margin: 0 auto;
-    padding-bottom: clamp(1.5rem, 4vw, 3rem);
-    border-bottom: 1px solid var(--line);
+  .guide-masthead {
+    color:#f7f0da;
+    background:#031f24;
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
   }
-  .guide-backlinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--text); margin-bottom: clamp(1rem, 2.8vw, 2rem); }
-  .back-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent); font-size: .88rem; }
-  .back-link:hover { text-decoration: underline; text-underline-offset: .25em; }
-  .deep-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem .85rem; color: var(--muted); font: 550 .83rem/1.5 var(--mono); }
-  .deep-label > :first-child { padding: .25rem .55rem; background: var(--accent); color: var(--on-emphasis); }
+  .guide-masthead::before {
+    content:"";
+    position:absolute;
+    inset:0 0 0 44%;
+    z-index:-1;
+    background:linear-gradient(#031f24,transparent 28%),url("/images/tape-shelf/radar-skyline.avif") 34% 64% / cover;
+    mask-image:linear-gradient(90deg,transparent,#0003 18%,#000 52%);
+  }
+  .guide-title {
+    width:var(--content-width);
+    margin:auto;
+    padding-block:clamp(2rem,4vw,4rem);
+    padding-right:min(35vw,29rem);
+    text-shadow:0 1px 8px #031f24;
+  }
+  .deep-label { display:flex; align-items:center; gap:.85rem; color:#e0e1cc; font:500 .85rem/1.55 var(--mono); }
+  .deep-label > :first-child { color:#ffb064; font-family:var(--sans); }
+  .deep-label > :first-child::after { content:""; display:inline-block; vertical-align:middle; width:2rem; border-bottom:1px solid; margin-left:.85rem; }
   .deep-hero h1 {
-    margin: .7rem 0 .8rem;
-    font: 650 clamp(2rem, 4.6vw, 4.05rem)/1.22 var(--serif);
-    letter-spacing: -.035em;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
+    margin:1.05rem 0 .85rem;
+    font:600 clamp(2rem,3.8vw,3.6rem)/1.24 var(--serif);
+    letter-spacing:-.03em;
+    text-wrap:balance;
+    overflow-wrap:anywhere;
   }
-
-  .paper-title {
-    max-width: 54rem;
-    margin: 0;
-    color: var(--muted);
-    font-family: var(--serif);
-    font-size: clamp(1.15rem, 2.3vw, 1.55rem);
-    line-height: 1.45;
+  .paper-title { margin:0; color:#d4dfd4; font:400 clamp(1.08rem,1.8vw,1.42rem)/1.4 var(--serif); overflow-wrap:anywhere; }
+  .guide-intro {
+    width:min(var(--content-width),63rem);
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(16rem,.45fr);
+    gap:1.25rem clamp(2rem,6vw,5.5rem);
+    align-items:start;
+    margin:clamp(1.45rem,3vw,2.75rem) auto 0;
   }
-
-  .guide-intro { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(12rem, .7fr); gap: 1.2rem clamp(1.5rem, 5vw, 4rem); margin-top: 1.75rem; align-items: start; }
-  .hero-summary { margin: 0; font: 400 clamp(1.1rem, 2vw, 1.45rem)/1.75 var(--serif); }
-  .hero-meta { margin: 0; display: grid; border-top: 1px solid var(--line); }
-  .hero-meta > div { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: baseline; gap: .3rem; padding: .42rem 0; border-bottom: 1px solid var(--line); font-size: .85rem; line-height: 1.55; }
-  .hero-meta dt { color: var(--accent); font-family: var(--mono); }
-  .hero-meta dd { margin: 0; overflow-wrap: anywhere; }
-  .source-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    margin-top: 1.7rem;
-  }
-
-  .deep-layout {
-    display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    gap: clamp(2rem, 6vw, 5rem);
-    align-items: start;
-    max-width: 64rem;
-    margin: 3rem auto 0;
-  }
-
-  .deep-nav {
-    position: sticky;
-    top: 6.5rem;
-    padding: .15rem 1.25rem .4rem 0;
-    border-right: 1px solid var(--line);
-  }
-
-  .deep-nav nav {
-    display: grid;
-    gap: 0.25rem;
-    margin-top: 0.8rem;
-  }
-
-  .deep-nav nav a {
-    padding: 0.55rem 0;
-    border-bottom: 1px dotted var(--line);
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .deep-nav nav a:hover,
-  .deep-nav nav a:focus-visible {
-    color: var(--accent);
-  }
-
-  .deep-nav p {
-    margin: 1rem 0 0;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.55;
-  }
-
+  .hero-summary { margin:0; font:400 clamp(1.1rem,1.72vw,1.38rem)/1.75 var(--serif); text-wrap:pretty; }
+  .source-actions { display:flex; column-gap:1.35rem; flex-wrap:wrap; color:var(--accent); font-size:.93rem; }
+  .source-actions a { padding:.58rem 0; }
+  .source-actions a:hover { text-decoration:underline; text-underline-offset:.22em; }
+  .citation { border-block:1px solid var(--line); font-size:.9rem; }
+  .citation summary { min-height:2.8rem; display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; }
+  .citation summary::-webkit-details-marker { display:none; }
+  .citation summary::after { content:"+"; font:1.25rem/1 var(--mono); color:var(--accent); }
+  .citation[open] summary::after { content:"−"; }
+  .hero-meta { margin:0; }
+  .hero-meta > div { display:grid; grid-template-columns:2.5rem minmax(0,1fr); align-items:baseline; gap:.3rem; padding:.52rem 0; border-top:1px solid var(--line); font-size:.85rem; line-height:1.6; }
+  .hero-meta dt { color:var(--accent); font-family:var(--mono); }
+  .hero-meta dd { margin:0; overflow-wrap:anywhere; }
+  .guide-credit { margin: 1rem 0 0; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+  .guide-credit a { color: var(--accent); text-decoration: underline; text-underline-offset: .22em; }
+  .deep-layout { width: min(var(--content-width), 53rem); margin: clamp(1.7rem, 4vw, 3rem) auto 0; }
   .deep-copy {
-    min-width: 0;
+    min-width: 0; padding: clamp(1.5rem, 3.8vw, 3.7rem) clamp(1.25rem, 4vw, 3.25rem);
+    border: 1px solid var(--line); border-left: 3px double var(--line);
+    background: var(--bg-elevated); font: 400 1.075rem/1.85 var(--serif);
   }
+  .deep-copy :global(.deep-section:first-child h2) { margin-top: 0; }
 
   .deep-copy :global(.deep-section) {
     scroll-margin-top: 7rem;
@@ -174,6 +177,7 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   }
 
   .deep-copy :global(h2) {
+    text-wrap:balance;
     margin: 0.45rem 0 1rem;
     font-family: var(--serif);
     font-size: clamp(1.65rem, 3.3vw, 2.45rem);
@@ -192,7 +196,7 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   .deep-copy :global(li) {
     line-height: 1.85;
   }
-  .deep-copy :global(p a), .deep-copy :global(li a), .deep-nav p a {
+  .deep-copy :global(p a), .deep-copy :global(li a) {
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: .22em;
@@ -252,6 +256,9 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   .deep-copy :global(.paper-figure) {
     margin: clamp(1.75rem, 4vw, 3.2rem) 0;
   }
+  .deep-copy :global(.figure-return) { display: none; }
+  .deep-copy :global(figure:target > .figure-return) { display: inline-flex; align-items: center; min-height: 2.5rem; color: var(--accent); font: 500 .82rem/1.4 var(--sans); }
+  .deep-copy :global(.figure-return:is(:hover, :focus-visible)) { text-decoration: underline; text-underline-offset: .22em; }
   .deep-copy :global(.paper-figure img) {
     display: block;
     width: 100%;
@@ -313,25 +320,29 @@ const formattedDate = new Intl.DateTimeFormat("zh-CN", {
   }
 
   @media (max-width: 850px) {
-    .guide-intro, .deep-layout {
-      grid-template-columns: 1fr;
-    }
-
-    .deep-nav {
-      position: static;
-      padding: 0 0 1rem;
-      border: 0;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .deep-nav nav {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+    .guide-intro { grid-template-columns:1fr; gap:.7rem; }
+    .guide-title { padding-right:32vw; }
+    .guide-masthead::before { left:50%; mask-image:linear-gradient(90deg,transparent,#000 68%); }
 
     .deep-copy :global(.question-grid),
     .deep-copy :global(.mechanism-grid),
     .deep-copy :global(.metric-grid) {
       grid-template-columns: 1fr;
     }
+  }
+  @media(max-width:700px) {
+    .guide-title { padding:1.1rem 0 40vw; }
+    .guide-masthead::before {
+      inset:auto 0 0;
+      height:45vw;
+      background:linear-gradient(#031f24,transparent 41%),url("/images/tape-shelf/radar-portrait.avif") center 78% / cover;
+      mask-image:none;
+    }
+    .deep-label { font-size:.76rem; gap:.6rem; }
+    .deep-label > :first-child::after { width:1.1rem; margin-left:.6rem; }
+    .deep-hero h1 { font-size:clamp(1.65rem,7vw,2.35rem); line-height:1.32; }
+  }
+  @media (max-width: 600px) {
+    .deep-copy { padding: 1.2rem .85rem; border-inline: 0; font-size: 1.035rem; }
   }
 </style>

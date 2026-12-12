@@ -1,12 +1,14 @@
 ---
 import type { Volume } from "../data/tapes";
 import { optimizedImage } from "../lib/optimized-image.mjs";
-interface Props { slug: string; volume?: Pick<Volume, "art" | "image" | "coverFit"> }
-const { slug, volume } = Astro.props;
-const art = volume?.art ?? slug;
-const plate = art === "frontispiece" && volume?.image ? await optimizedImage(volume.image) : null;
+import { getImage } from "astro:assets";
+import wbcdPlate from "../../public/images/tape-shelf/wbcd-competition-floor.webp";
+interface Props { volume: Pick<Volume, "art" | "image" | "coverFit"> }
+const { volume } = Astro.props;
+const { art } = volume;
+const smallPlate = art === "wbcd" && await getImage({ src: wbcdPlate, width: 256, format: "webp", quality: 85 });
+const plate = art === "frontispiece" && volume.image ? await optimizedImage(volume.image) : null;
 const steps = (length: number) => Array.from({length}, (_, i) => i);
-const dot = (x:number, y:number) => 0.5 + 0.5 * Math.sin(x * 37.17 + y * 13.1);
 // One filled SVG path can carry an entire stippled engraving.
 function disc(x: number, y: number, r: number) {
   const radius = r.toFixed(2);
@@ -14,19 +16,14 @@ function disc(x: number, y: number, r: number) {
 }
 
 ---
-{art === "wbcd" ? (
-  <img src="/images/tape-shelf/wbcd-competition-floor.webp" width="560" height="540" alt="" decoding="async" />
-) : art === "frontispiece" && volume?.image ? (
+{smallPlate ? (
+  <img src="/images/tape-shelf/wbcd-competition-floor.webp"
+    srcset={`${smallPlate.src} 256w, /images/tape-shelf/wbcd-competition-floor.webp 560w`}
+    sizes="(max-width: 600px) clamp(7rem, 32vw, 11rem), 15.5rem" width="560" height="540" alt="" decoding="async" />
+) : art === "frontispiece" && volume.image ? (
   <img class:list={["original-plate", {"photo-plate": volume.coverFit === "cover"}]} src={volume.image} srcset={plate?.srcset} sizes="280px" alt="" loading="lazy" decoding="async"/>
 ) : (
   <svg viewBox="0 0 160 126" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
-    {art === "openvla" && <>
-      <g opacity=".35" stroke-dasharray="2 3"><path d="M8 105h143M31 8v107M94 8v107"/><circle cx="43" cy="73" r="45"/></g>
-      <path d="M17 105h48l-4-7H20zM31 95l5-27 48-39 27 11 15-14" stroke-width="11" stroke-linejoin="round"/>
-      <path d="m33 92 6-22 46-36 25 11" stroke="var(--stock)" stroke-width="2.2"/>
-      <g fill="var(--stock)" stroke-width="4"><circle cx="39" cy="70" r="8"/><circle cx="85" cy="32" r="8"/><circle cx="110" cy="42" r="5"/></g>
-      <path d="m119 26 5-8 9-1 5 4m-11 9 7 3 8-4" stroke-width="3"/><path d="M13 110h55M89 87h52m-24-4v8" stroke-width="1"/>
-    </>}
     {art === "atlas" && <>
       <g opacity=".75">{steps(6).map(i => <ellipse cx="82" cy="63" rx={34+i*8} ry={5+i*4} transform={`rotate(-30 82 63)`} stroke-width=".7"/>)}</g>
       <path d="m13 93 34-58 32 40 28-59 35 60-63-1 25 31" stroke-width="1.4"/>
@@ -36,48 +33,6 @@ function disc(x: number, y: number, r: number) {
     {art === "radar" && <>
       {steps(11).map(i => <circle cx="76" cy="62" r={4+5*i} stroke-width={i%3===1?1.8:.65}/>)}
       <path d="M5 62h145M76 3v119M76 62l42-35" stroke-width="1.4"/><path fill="currentColor" d="m76 62 9-52a54 54 0 0 1 28 16Z"/><circle cx="48" cy="80" r="3.5" fill="currentColor"/>
-    </>}
-    {(art === "ddpm" || art === "ddim") && <>
-      <path fill="currentColor" stroke="none" d={steps(19).flatMap(x => steps(13).map(y => {
-        const jitter = art === "ddpm" ? x/2.6 : (18-x)/2.6;
-        return disc(9+x*7.7+jitter*(dot(x,y)-.5), 11+y*8.3+jitter*(dot(y,x)-.5), .6+1.7*dot(x,y));
-      })).join("")}/>
-      <circle cx={art==="ddpm"?111:49} cy="61" r="32" fill="var(--stock)" stroke-width="1.6"/>
-      {steps(10).map(i => <ellipse cx={art==="ddpm"?111:49} cy="61" rx={2+i*3.1} ry="31" transform={`rotate(-29 ${art==="ddpm"?111:49} 61)`} stroke-width=".9"/>)}
-    </>}
-    {(art === "flow" || art === "vae" || art === "loss") && <>
-      {steps(23).map(i => {
-        const y=11+i*4.7;
-        const d=art==="flow" ? `M3 ${y} C48 ${y-7} 37 ${95-y*.6} 78 ${81-y*.28} S116 ${y+11} 157 ${y-4}` :
-          art==="vae" ? `M6 ${y} C48 ${y} 44 ${52+i*.9} 80 ${52+i*.9} S116 ${y} 154 ${y}` :
-          `M4 ${y} C49 ${y-12} 42 ${y+31} 69 ${y+4} S98 ${y-38} 153 ${y-10}`;
-        return <path d={d} stroke-width={i%5===0?1.9:.85}/>;
-      })}
-      {art==="vae" && <><ellipse cx="80" cy="62" rx="12" ry="23" transform="rotate(24 80 62)"/><circle cx="80" cy="62" r="2" fill="currentColor"/></>}
-    </>}
-    {(art === "lora" || art === "libero" || art === "reproduction") && <>
-      {steps(art==="libero"?4:8).map(i => <g transform={`translate(${i*(art==="libero"?3:2)},${-i*(art==="libero"?7:4)})`}><path d="m15 84 74-41 45 21-72 42Z" fill="var(--stock)" stroke-width="1.4"/>{steps(7).map(k => <path d={`m${23+k*10} ${81-k*5.6} 45 21`} stroke-width=".7"/>)}</g>)}
-      {art==="libero" && <g transform="translate(65,19)" stroke-width="2" fill="var(--stock)"><path d="m0 17 26-15 25 12-25 15Z"/><path d="M0 17v20l26 13V29zm26 12 25-15v20L26 50z"/></g>}
-    </>}
-    {(art === "deepspeed" || art === "network" || art === "openvla-code" || art === "oft") && <>
-      {steps(12).map(i => {
-        const y=10+i*9.1, bend=36+i*3;
-        return <path d={art==="network" ? `M2 ${y} H${bend} L${bend+19} ${65-i*2.5} H${113-i*1.5} L${132-i*1.5} ${116-i*9.1} H157` :
-          art==="openvla-code" ? `M4 ${y} h${32+i%4*7} l14 -9 h${14+i%3*5} l18 15 H146` :
-          art==="oft" ? `M4 ${y} H${bend} l19 ${63-y} h23 l19 ${y-63} H154` : `M12 ${y} h30 l20 -8 h35 l14 9 h34`} stroke-width={i%4===0?2.4:1}/>;
-      })}
-      {art==="network" && <g fill="currentColor">{[[39,37],[67,57],[101,45],[126,81]].map(([x,y])=><circle cx={x} cy={y} r="3"/>)}</g>}
-    </>}
-    {(art === "steering" || art === "tools") && <>
-      {steps(8).map(i=> <path d={art==="steering"?`M${16+6*i} 112 Q${61-i*2} ${47-i*2} ${141-i*4} ${17+i*5}`:`M${10+i*17} 14 v71 l8 18 8-18V14Z`} stroke-width={i%3===0?2.5:1.15}/>)}
-      {art==="steering" ? <><circle cx="64" cy="63" r="24" stroke-dasharray="2 4"/><path d="M6 63h141M64 6v109" opacity=".4"/></> : <path d="M4 37h151M4 42h151M4 80h151" opacity=".6"/>}
-    </>}
-    {art === "catalog" && <>
-      <path d="M9 14h143M9 110h143" stroke-width="2"/>
-      {[19,37,55,73,91].map((y,i) => <g>
-        <rect x={9+i*3} y={y} width="18" height="13" fill="currentColor" stroke="none"/>
-        <path d={`M${34+i*3} ${y+4}h${68-i*5}m${9+i*2} 0h18M${34+i*3} ${y+10}h${35+i*4}`} stroke-width="1.35"/>
-      </g>)}
     </>}
     {art === "contours" && <path stroke-width="1.25" d={steps(17).map(i => {
       const left=9+i*2.4, top=18+i*2.2;
@@ -94,10 +49,6 @@ function disc(x: number, y: number, r: number) {
     {art === "reeds" && <path stroke-width="1.45" d={steps(33).map(i=>{
       const x=8+i*4.4;return `M${x} 111C${x+24} 77 ${x-25} 45 ${x+Math.sin(i*.25)*12} ${14+10*Math.cos(i*.38)}`;
     }).join("")}/>}
-    {["imprint","frontispiece"].includes(art) && <>
-      {steps(13).map(i => <path d={`M10 ${38+i*4} Q47 ${20+i*4} 79 ${44+i*4} Q107 ${18+i*4} 150 ${32+i*4}`} stroke-width={i===12?3:1.2}/>)}
-      <path d="M79 44v51M17 93l61 15 71-22"/>
-    </>}
   </svg>
 )}
 <style>

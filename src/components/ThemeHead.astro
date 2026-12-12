@@ -8,9 +8,14 @@ import "../styles/theme.css";
     const key = "txtxx-theme";
     const root = document.documentElement;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const valid = value => value === "light" || value === "dark";
-    let preference = null;
-    try { const saved = localStorage.getItem(key); if (valid(saved)) preference = saved; } catch {}
+    const readPreference = () => {
+      try { const saved = localStorage.getItem(key); return valid(saved) ? saved : null; } catch { return null; }
+    };
+    let preference = readPreference();
+    let reveal;
+    let revealButton;
 
     const syncButtons = () => {
       const dark = root.dataset.theme === "dark";
@@ -27,20 +32,61 @@ import "../styles/theme.css";
       syncButtons();
       document.dispatchEvent(new CustomEvent("txtxx:themechange", { detail: { theme } }));
     };
+    const updateImmediately = () => {
+      reveal?.skipTransition();
+      apply();
+    };
+    function toggleTheme(button) {
+      preference = (preference || root.dataset.theme) === "dark" ? "light" : "dark";
+      try { localStorage.setItem(key, preference); } catch {}
+      if (reveal || reducedMotion.matches || !document.startViewTransition) {
+        updateImmediately();
+        return;
+      }
+
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
+      const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+      root.style.setProperty("--reveal-origin", `${x}px ${y}px`);
+      root.style.setProperty("--reveal-radius", `${radius}px`);
+      root.dataset.themeReveal = preference;
+      revealButton = button;
+      reveal = document.startViewTransition(apply);
+      // A second click or a page navigation can skip the pending snapshots.
+      reveal.ready.catch(() => {});
+      reveal.finished.finally(() => {
+        delete root.dataset.themeReveal;
+        root.style.removeProperty("--reveal-origin");
+        root.style.removeProperty("--reveal-radius");
+        reveal = undefined;
+        revealButton = undefined;
+      });
+    }
     // Run in the head before content is painted to avoid a light flash on dark pages.
     apply();
     document.addEventListener("DOMContentLoaded", syncButtons, { once: true });
     document.addEventListener("click", event => {
-      if (!(event.target instanceof Element) || !event.target.closest("[data-theme-toggle]")) return;
-      preference = root.dataset.theme === "dark" ? "light" : "dark";
-      try { localStorage.setItem(key, preference); } catch {}
-      apply();
+      let button = event.target instanceof Element && event.target.closest("[data-theme-toggle]");
+      // During the root snapshot Chrome retargets pointer clicks to <html>.
+      if (!button && event.target === root && event.detail > 0 && revealButton) {
+        const rect = revealButton.getBoundingClientRect();
+        if (event.clientX >= rect.left && event.clientX <= rect.right &&
+            event.clientY >= rect.top && event.clientY <= rect.bottom) button = revealButton;
+      }
+      if (button) toggleTheme(button);
     });
-    system.addEventListener("change", () => { if (!preference) apply(); });
+    reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) reveal?.skipTransition(); });
+    system.addEventListener("change", () => { if (!preference) updateImmediately(); });
     window.addEventListener("storage", event => {
       if (event.key !== key && event.key !== null) return;
       preference = valid(event.newValue) ? event.newValue : null;
-      apply();
+      updateImmediately();
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) {
+        preference = readPreference();
+        updateImmediately();
+      }
     });
   })();
 </script>

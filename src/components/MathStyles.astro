@@ -1,0 +1,8 @@
+---
+import katexStyles from "katex/dist/katex.min.css?url";
+interface Props { html?: string }
+const { html } = Astro.props;
+// Deferred renderers do not expose HTML at build time. Keep their math support.
+const needsMath = html === undefined || /class=["'][^"']*\bkatex\b/.test(html);
+---
+{needsMath && <link rel="stylesheet" href={katexStyles} />}

@@ -24,7 +24,7 @@ const category = post.data.category ?? (post.id.startsWith("journal/") ? "journa
   class:list={["post-card", { featured, "with-image": hasImage, "text-only": !hasImage, "cover-image": post.data.cover_fit === "cover" }]}
   data-category={category} data-cover-fit={post.data.cover_fit ?? "contain"}
   style={`--stock:${volume.stock};--ink:${volume.ink}`}>
-  <a href={volume.href} class="post-card-link" aria-labelledby={`${transitionName}-title`}>
+  <a href={volume.href} class="post-card-link" data-reading-row id={`${transitionName}-${variant}`} aria-labelledby={`${transitionName}-title`}>
     {(featured || !hasImage) && <div class="book-stage" aria-hidden="true">
       <div class="bound-book"><BookJacket volume={volume} /></div>
     </div>}
@@ -38,7 +38,7 @@ const category = post.data.category ?? (post.id.startsWith("journal/") ? "journa
     </div>}
     <div class="post-card-copy">
       <div class="post-card-meta"><span class="category">{blogCategoryLabels[category]}</span><time datetime={isoDate}>{isoDate}</time></div>
-      <h3 id={`${transitionName}-title`}>{post.data.title}</h3>
+      <h3 data-row-title id={`${transitionName}-title`}>{post.data.title}</h3>
       <p>{post.data.summary}</p>
       {featured && post.data.tags.length > 0 && <span class="post-tags">{post.data.tags.join(" / ")}</span>}
     </div>

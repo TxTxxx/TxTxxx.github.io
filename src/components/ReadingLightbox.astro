@@ -1,0 +1,241 @@
+<script>
+  import type PhotoSwipe from "photoswipe";
+
+  const scopes = document.querySelectorAll("[data-reading-images]");
+  let viewer: PhotoSwipe | undefined;
+  let opening = false;
+
+  async function openImage(image: HTMLImageElement, trigger: HTMLElement, src: string, srcset?: string) {
+    if (viewer || opening) return;
+    opening = true;
+    try {
+      // A gallery can reuse its image node. Snapshot the selected frame before
+      // waiting for the viewer module or any missing intrinsic dimensions.
+      const alt = image.alt;
+      const msrc = image.complete ? image.currentSrc || image.src : undefined;
+      const figure = image.closest("figure");
+      // Only the plates of this paper form a sequence. The figure index
+      // replaces a single poster, and article images stay independent.
+      const radar = image.closest<HTMLElement>("[data-radar-figures]");
+      const plates = radar ? [...radar.querySelectorAll<HTMLAnchorElement>(".mount a")] : [];
+      const caption = figure?.querySelector("figcaption [data-film-caption], figcaption .caption:not([hidden]) .figure-label")
+        || figure?.querySelector("figcaption:not(:has(a, button))")
+        || image.closest("[data-reading-images]")?.querySelector(":scope > [data-film-caption]");
+      const captionText = caption?.textContent?.trim();
+      let width = Number(image.getAttribute("width"));
+      let height = Number(image.getAttribute("height"));
+      const { default: PhotoViewer } = await import("../lib/photo-viewer");
+      if (!(width > 0 && height > 0)) {
+        // Unannotated Markdown and HTML images can get their aspect ratio from the loaded file.
+        let original = image;
+        if (image.currentSrc !== src || !image.naturalWidth) {
+          original = new Image();
+          original.src = src;
+          await original.decode();
+        }
+        width = original.naturalWidth;
+        height = original.naturalHeight;
+      }
+      if (srcset) {
+        // Responsive-only figures can have a small fallback src. Keep the full zoom range.
+        const widths = [...srcset.matchAll(/\s(\d+)w\s*(?:,|$)/g)].map(match => Number(match[1]));
+        const largest = Math.max(width, ...widths);
+        height = Math.round(height * largest / width);
+        width = largest;
+      }
+      if (radar && !trigger.getClientRects().length) return;
+      const clicked = { element: image, src, srcset, width, height, alt, msrc };
+      const view = new PhotoViewer({
+        dataSource: plates.length ? plates.map(link => {
+          if (link === trigger) return clicked;
+          const thumbnail = link.querySelector("img")!;
+          return { element: thumbnail, src: link.href, alt: thumbnail.alt };
+        }) : [clicked],
+        index: Math.max(0, plates.findIndex(link => link === trigger)),
+        ...(radar && {
+          mainClass: "radar-viewer",
+          wheelToZoom: true,
+          secondaryZoomLevel: level => Math.max(level.fit * 2, Math.min(1, level.fit * 3)),
+          arrowPrevTitle: "上一张图",
+          arrowNextTitle: "下一张图",
+        }),
+        bgOpacity: .92,
+        showAnimationDuration: 270,
+        hideAnimationDuration: 230,
+        returnFocus: false,
+        closeTitle: "关闭图片",
+        zoomTitle: "缩放图片",
+        errorMsg: "图片加载失败",
+        paddingFn: ({ x }) => ({ top: 48, right: x < 640 ? 0 : 32, bottom: captionText ? 60 : 18, left: x < 640 ? 0 : 32 }),
+      });
+      viewer = view;
+      if (radar) {
+        // Neighbouring originals may have different dimensions. Let PhotoSwipe
+        // load them on demand instead of blocking the first frame on all images.
+        view.on("loadComplete", ({ content, slide, isError }) => {
+          const original = content.element;
+          if (isError || content.width || !(original instanceof HTMLImageElement)) return;
+          content.width = slide.width = content.data.width = original.naturalWidth;
+          content.height = slide.height = content.data.height = original.naturalHeight;
+          slide.resize();
+        });
+        view.on("change", () => {
+          radar.dispatchEvent(new CustomEvent("radar-figure-select", { detail: view.currIndex }));
+          view.element?.setAttribute("aria-label", view.currSlide?.data.alt || "论文插图");
+        });
+        // The thumbnail uses object-fit: contain. Zoom to its visible pixels,
+        // even when the last viewed plate differs from the first one.
+        view.addFilter("thumbBounds", (_, item) => {
+          const rect = item.element!.getBoundingClientRect();
+          const w = item.width || rect.width;
+          const h = item.height || rect.height;
+          const scale = Math.min(rect.width / w, rect.height / h);
+          return { x: rect.x + (rect.width - w * scale) / 2, y: rect.y + (rect.height - h * scale) / 2, w: w * scale };
+        });
+        const onHistory = () => view.close();
+        window.addEventListener("popstate", onHistory);
+        view.on("destroy", () => window.removeEventListener("popstate", onHistory));
+      }
+      if (captionText) view.on("uiRegister", () => {
+        view.ui?.registerElement({
+          name: "reading-caption",
+          appendTo: "root",
+          onInit: element => {
+            element.textContent = captionText;
+            if (radar) {
+              element.setAttribute("aria-live", "polite");
+              view.on("change", () => {
+                element.textContent = radar.querySelector(".caption:not([hidden]) .figure-label")?.textContent || "";
+              });
+            }
+          }
+        });
+      });
+      view.on("afterInit", () => {
+        view.element?.setAttribute("aria-modal", "true");
+        view.element?.setAttribute("aria-label", alt || "图片预览");
+        if (!view.opener.isOpening) return;
+        // PhotoSwipe starts accepting close() and Escape once the opening zoom ends.
+        const earlyInput = new AbortController();
+        let closeRequested = false;
+        view.element?.querySelector(".pswp__button--close")?.addEventListener("click", () => {
+          closeRequested = true;
+        }, { signal: earlyInput.signal });
+        document.addEventListener("keydown", event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeRequested = true;
+          }
+        }, { signal: earlyInput.signal });
+        view.on("openingAnimationEnd", () => {
+          earlyInput.abort();
+          if (closeRequested) queueMicrotask(() => view.close());
+        });
+      });
+      view.on("destroy", () => {
+        document.documentElement.classList.remove("reading-viewer-open");
+        viewer = undefined;
+        const target = plates.find(link => !link.hidden) || trigger;
+        queueMicrotask(() => target.focus({ preventScroll: true }));
+      });
+      document.documentElement.classList.add("reading-viewer-open");
+      view.init();
+    } catch {
+      document.documentElement.classList.remove("reading-viewer-open");
+      viewer = undefined;
+      // Keep the full image accessible if the viewer module or image metadata cannot be loaded.
+      if (/^https?:/i.test(src)) location.assign(src);
+    } finally {
+      opening = false;
+    }
+  }
+
+  for (const scope of scopes) {
+    for (const image of scope.querySelectorAll("img")) {
+      if (image.closest("button, [aria-hidden=true], [role=presentation], .katex")) continue;
+      const link = image.closest("a[href]") as HTMLAnchorElement | null;
+      const imageLink = link && !link.hasAttribute("download") && !link.textContent.trim()
+        && (link.href === image.src || /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(link.pathname));
+      const picture = image.closest("picture");
+      function source() {
+        const original = image.dataset.fullSrc || image.dataset.original || (imageLink && link?.href);
+        const raw = original || (picture && image.currentSrc) || image.dataset.src || image.getAttribute("src") || image.currentSrc;
+        if (!raw) return;
+        let src: URL;
+        try { src = new URL(raw, document.baseURI); } catch { return; }
+        if (!["http:", "https:", "data:", "blob:"].includes(src.protocol)) return;
+        return { href: src.href, srcset: !original && !picture ? image.srcset || undefined : undefined };
+      }
+      const initial = source();
+      if (!initial) continue;
+
+      let trigger: HTMLElement;
+      if (link && !imageLink) {
+        // Some paper figures link to a precise PDF page. Keep that link and its original caption.
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "figure-zoom-control";
+        button.textContent = "放大图片";
+        link.after(button);
+        trigger = button;
+      } else if (link) {
+        trigger = link;
+        if (link.title === "查看原图（新标签页）") link.title = "放大图片";
+      } else {
+        const anchor = document.createElement("a");
+        anchor.href = initial.href;
+        const thumbnail = picture || image;
+        thumbnail.before(anchor);
+        anchor.append(thumbnail);
+        trigger = anchor;
+      }
+      trigger.dataset.imageViewer = "";
+      trigger.setAttribute("aria-haspopup", "dialog");
+      // A linked thumbnail's accessible name follows its current alt text.
+      if (!imageLink || !image.alt) trigger.setAttribute("aria-label", image.alt ? "放大图片，" + image.alt : "放大图片");
+      trigger.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const current = source();
+        if (!current) return;
+        event.preventDefault();
+        void openImage(image, trigger, current.href, current.srcset);
+      });
+    }
+  }
+</script>
+
+<style is:global>
+  [data-image-viewer], [data-image-viewer] img { cursor: zoom-in; }
+  .figure-zoom-control {
+    display: block;
+    margin: .35rem 0 0 auto;
+    padding: .42rem .65rem;
+    border: 1px solid var(--line);
+    border-radius: .25rem;
+    background: var(--bg-elevated);
+    color: var(--text);
+    font: 500 .82rem/1.4 var(--sans);
+  }
+  .figure-zoom-control:hover { border-color: var(--accent); color: var(--accent); }
+  .pswp__reading-caption {
+    position: absolute;
+    inset-inline: 1rem;
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+    max-width: 48rem;
+    margin-inline: auto;
+    color: #fff8eb;
+    text-align: center;
+    text-wrap: balance;
+    font: .9rem/1.5 var(--serif);
+    text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+  }
+  .radar-viewer.pswp--touch .pswp__button--arrow {
+    visibility: visible;
+    top: auto;
+    bottom: max(.25rem, env(safe-area-inset-bottom));
+    height: 3.25rem;
+  }
+  .radar-viewer.pswp--touch .pswp__reading-caption { inset-inline: 4rem; }
+  html.reading-viewer-open { overflow: hidden; scrollbar-gutter: stable; }
+</style>

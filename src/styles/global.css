@@ -35,7 +35,6 @@ main { padding: clamp(1.6rem, 4vw, 4rem) 0 3rem; }
 .press-mark i:nth-child(2) { height:75%; }
 .press-mark i:nth-child(3) { height:93%; background:var(--seal); transform:rotate(-16deg) translateX(5px); }
 .brand:is(:hover,:focus-visible) .press-mark i:nth-child(3) { transform:rotate(-4deg) translateX(1px); }
-.brand-title { margin-left:.25rem; font:500 .72rem/1.3 var(--sans); color:var(--muted); letter-spacing:.06em; }
 .site-theme-control { display:grid; place-items:center; }
 .site-header .theme-toggle { background:transparent; border-color:transparent; color:var(--muted); }
 .site-header .theme-toggle:hover { color:var(--text); }
@@ -49,6 +48,16 @@ main { padding: clamp(1.6rem, 4vw, 4rem) 0 3rem; }
 .pill-list { display:flex; flex-wrap:wrap; gap:.5rem; margin:0; padding:0; list-style:none; }
 .pill-list li { padding:.4rem .7rem; border:1px solid var(--line); color:var(--muted); }
 .home-surface .site-shell { padding-top: 0; }
+.site-root[data-section="papers"]:where(:not(.radar-reader),.reading-surface) {
+  --accent:#285d54;
+  --accent-line:#285d5480;
+  --accent-soft:#285d5410;
+}
+html[data-theme="dark"] .site-root[data-section="papers"]:where(:not(.radar-reader),.reading-surface) {
+  --accent:#a3d4c4;
+  --accent-line:#a3d4c47a;
+  --accent-soft:#a3d4c410;
+}
 @media(max-width:720px) {
   .site-header-inner { min-height:3.65rem; }
   .brand { gap:.5rem; }
