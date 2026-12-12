@@ -79,7 +79,10 @@ for (const [, attrs, body] of videos) {
   const original = direct || sources.find(src => /\.mov$/i.test(src));
   assert.match(original, /^\/images\/WBCD\/.+\.mov$/i, "Missing WBCD original");
   asset(original);
-  if (direct && !sources.length) continue; // Original-only build without FFmpeg.
+  if (direct && !sources.length) {
+    assert.ok(!process.argv.includes("--require-web-video"), "Missing web video for " + original);
+    continue; // Local builds without FFmpeg can use the original file.
+  }
   assert.ok(!direct, "A video src attribute would override its MP4 source");
   assert.match(sources[0], /^\/images\/generated\/.+\.mp4$/, "Missing preferred web video");
   await sharp(asset(attrs.match(/\sposter="([^"]+)"/)?.[1])).metadata();

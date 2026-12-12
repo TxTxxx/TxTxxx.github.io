@@ -31,8 +31,26 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Restore web videos and posters
+        id: videos
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/images/generated/*.mp4
+            public/images/generated/*.jpg
+          key: reader-video-${{ hashFiles('src/lib/optimized-video.mjs', 'public/images/**/*.mov') }}
+
+      - name: Install video encoder
+        if: steps.videos.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Build site
         run: npm run build
+
+      - name: Verify published media
+        run: node scripts/verify-reader-media.mjs --require-web-video
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
